@@ -21,6 +21,7 @@ import {
   Heading,
   Heading2,
   Heading3,
+  FileUp,
   Image as ImageIcon,
   Italic,
   Link,
@@ -103,6 +104,8 @@ const insertIcons = {
   "Block math": SquareSigma,
 } satisfies Record<InsertKind, LucideIcon>;
 
+const MAX_IMPORT_BYTES = 1024 * 1024;
+
 export default function ResponsiEditor({
   value,
   onChange,
@@ -122,6 +125,12 @@ export default function ResponsiEditor({
   const [insert, setInsert] = useState<InsertKind | null>(null);
   const [field, setField] = useState("");
   const [error, setError] = useState("");
+  const importInput = useRef<HTMLInputElement>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    name: string;
+    markdown: string;
+  } | null>(null);
+  const [importError, setImportError] = useState("");
   const editor = useEditor({
     extensions: [
       starterKit(Boolean(provider)),
@@ -201,6 +210,34 @@ export default function ResponsiEditor({
       </p>
     );
   if (readOnly) return <EditorContent editor={editor} />;
+
+  const applyImport = (markdown: string) => {
+    editor.chain().focus().setContent(markdown, { contentType: "markdown" }).run();
+    setPendingImport(null);
+  };
+
+  const readImport = async (file: File | undefined) => {
+    if (importInput.current) importInput.current.value = "";
+    setImportError("");
+    if (!file) return;
+    if (!/\.(md|markdown|txt)$/i.test(file.name)) {
+      setImportError("Choose a Markdown file (.md, .markdown or .txt).");
+      return;
+    }
+    if (file.size > MAX_IMPORT_BYTES) {
+      setImportError("That file is larger than 1 MB.");
+      return;
+    }
+    const text = await file.text();
+    // Drop a UTF-8 byte order mark so it does not show up as content.
+    const markdown = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    if (!markdown.trim()) {
+      setImportError("That file is empty.");
+      return;
+    }
+    if (editor.isEmpty) applyImport(markdown);
+    else setPendingImport({ name: file.name, markdown });
+  };
 
   const toggle = (
     label: string,
@@ -407,6 +444,24 @@ export default function ResponsiEditor({
             editor.chain().focus().toggleCode().run(),
           )}
         </div>
+        <div className="flex items-center border-r border-border px-1">
+          <IconButton
+            label="Import Markdown"
+            className="size-11"
+            onClick={() => importInput.current?.click()}
+          >
+            <FileUp aria-hidden="true" />
+          </IconButton>
+          <input
+            ref={importInput}
+            type="file"
+            accept=".md,.markdown,.txt,text/markdown,text/plain"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Markdown file to import"
+            onChange={(event) => void readImport(event.target.files?.[0])}
+          />
+        </div>
         <div className="flex items-center pl-1">
           {(Object.keys(insertIcons) as InsertKind[]).map((kind) => {
             const Icon = insertIcons[kind];
@@ -451,6 +506,35 @@ export default function ResponsiEditor({
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
+        {importError && (
+          <p role="alert" className="border-b border-border px-4 py-3 text-sm text-destructive">
+            {importError}
+          </p>
+        )}
+        {pendingImport && (
+          <div
+            role="alertdialog"
+            aria-label="Replace content"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3"
+          >
+            <p className="text-sm text-foreground">
+              Replace the current content with{" "}
+              <span className="font-semibold">{pendingImport.name}</span>?
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPendingImport(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="button" onClick={() => applyImport(pendingImport.markdown)}>
+                Replace
+              </Button>
+            </div>
+          </div>
+        )}
         {insert && (
           <form
             onSubmit={submitInsert}

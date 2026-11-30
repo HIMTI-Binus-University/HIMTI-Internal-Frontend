@@ -103,3 +103,47 @@ it("opens the heading menu from the keyboard and applies the selected level", as
     screen.getByRole("heading", { level: 2, name: "Section to format" }),
   ).toBeInTheDocument();
 });
+
+const markdownFile = (text: string, name = "notes.md") =>
+  new File([text], name, { type: "text/markdown" });
+
+it("imports a Markdown file into an empty editor", async () => {
+  const onChange = vi.fn();
+  render(<ResponsiEditor value="" onChange={onChange} />);
+  await screen.findByRole("textbox", { name: "Summary content" });
+  fireEvent.change(screen.getByLabelText("Markdown file to import"), {
+    target: { files: [markdownFile("## Imported\n\n- One\n- Two")] },
+  });
+  const doc = screen.getByRole("textbox", { name: "Summary content" });
+  expect(
+    await within(doc).findByRole("heading", { name: "Imported", level: 2 }),
+  ).toBeInTheDocument();
+  expect(onChange).toHaveBeenLastCalledWith(
+    expect.stringContaining("## Imported"),
+  );
+});
+
+it("asks before replacing existing content and rejects other file types", async () => {
+  render(<ResponsiEditor value="Existing text" onChange={vi.fn()} />);
+  const doc = await screen.findByRole("textbox", { name: "Summary content" });
+  const input = screen.getByLabelText("Markdown file to import");
+
+  fireEvent.change(input, {
+    target: { files: [new File(["x"], "slides.pdf", { type: "application/pdf" })] },
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Markdown file");
+
+  fireEvent.change(input, { target: { files: [markdownFile("# New")] } });
+  const confirm = await screen.findByRole("alertdialog", { name: "Replace content" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+  expect(doc).toHaveTextContent("Existing text");
+
+  fireEvent.change(input, { target: { files: [markdownFile("# New")] } });
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Replace" }),
+  );
+  expect(
+    await within(doc).findByRole("heading", { name: "New", level: 1 }),
+  ).toBeInTheDocument();
+  expect(doc).not.toHaveTextContent("Existing text");
+});
