@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, CirclePlay, FileText } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronDown, CirclePlay, FileText } from "lucide-react";
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -131,11 +131,40 @@ const EducationPage = () => {
           </p>
         </section>
 
+        <div className="lg:hidden">
+          <label htmlFor="education-section-select" className="sr-only">
+            Education section
+          </label>
+          <div className="relative">
+            <select
+              id="education-section-select"
+              value={activeTab.id}
+              onChange={(event) => {
+                const tab = EDUCATION_TABS.find(
+                  (item) => item.id === event.target.value,
+                );
+                if (tab) selectTab(tab);
+              }}
+              className="h-12 w-full appearance-none rounded-xl border border-border bg-card pl-4 pr-10 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {EDUCATION_TABS.map((tab) => (
+                <option key={tab.id} value={tab.id}>
+                  {tab.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+          </div>
+        </div>
+
         <div
           role="tablist"
           aria-label="Education sections"
           onKeyDown={moveTabFocus}
-          className="grid grid-cols-2 gap-0 rounded-xl border border-border bg-card p-1 lg:grid-cols-4"
+          className="hidden gap-0 rounded-xl border border-border bg-card p-1 lg:grid lg:grid-cols-4"
         >
           {EDUCATION_TABS.map((tab, index) => {
             const Icon = tab.icon;

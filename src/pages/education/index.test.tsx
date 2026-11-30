@@ -195,6 +195,17 @@ const selectEducationOption = async (label: string, option: string) => {
 };
 
 describe("EducationPage", () => {
+  it("switches sections from the mobile dropdown", async () => {
+    renderPage();
+    const select = await screen.findByLabelText("Education section");
+    fireEvent.change(select, { target: { value: "course-groups" } });
+    expect(select).toHaveValue("course-groups");
+    expect(screen.getByRole("tab", { name: "Course Groups" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("shows Publish after a reviewer approves the saved summary", async () => {
     mockSummaryDetails.mockReturnValue({ status: "UNDER_REVIEW" });
     mockApprove.mockResolvedValue({ approvedById: "reviewer-1" });
