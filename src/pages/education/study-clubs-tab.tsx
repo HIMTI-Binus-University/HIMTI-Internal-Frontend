@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  Info,
   MapPin,
   Pencil,
   Plus,
@@ -334,7 +333,7 @@ export default function StudyClubsTab() {
                 const status = sessionStatus(session, now);
                 return (
                   <tr key={session.id}>
-                    <td className="min-w-48">
+                    <td className="min-w-64">
                       <div className="flex items-center gap-3">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-semantic-info-background text-primary">
                           <CalendarDays aria-hidden="true" className="size-4" />
@@ -353,7 +352,7 @@ export default function StudyClubsTab() {
                         </div>
                       </div>
                     </td>
-                    <td className="min-w-32 text-muted-foreground">
+                    <td className="min-w-40 text-muted-foreground">
                       <span className="break-words">{session.course}</span>
                     </td>
                     <td className="whitespace-nowrap tabular-nums">
@@ -371,7 +370,7 @@ export default function StudyClubsTab() {
                         </span>
                       )}
                     </td>
-                    <td className="min-w-32 text-muted-foreground">
+                    <td className="min-w-40 text-muted-foreground">
                       <span className="flex items-start gap-1.5">
                         <MapPin
                           aria-hidden="true"
@@ -420,15 +419,6 @@ export default function StudyClubsTab() {
             Showing {total ? (currentPage - 1) * PAGE_SIZE + 1 : 0}-
             {Math.min(currentPage * PAGE_SIZE, total)} of {total} sessions
           </p>
-          {visible.some((session) => session.isDemo) && (
-            <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
-              <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                Includes labelled demo sessions for development, not a real
-                schedule.
-              </span>
-            </p>
-          )}
         </div>
         <nav
           aria-label="Schedules pagination"
