@@ -8,6 +8,7 @@ export function EducationTable({
   children,
   state,
   minWidth = "min-w-[720px]",
+  dense = false,
 }: {
   caption: string;
   columns: readonly string[];
@@ -15,7 +16,10 @@ export function EducationTable({
   state?: ReactNode;
   /** Tailwind min-width class for the table; the region scrolls horizontally below it. */
   minWidth?: string;
+  /** Tighter horizontal cell padding for tables with many columns. */
+  dense?: boolean;
 }) {
+  const cellX = dense ? "px-4" : "px-5";
   return (
     <div
       role="region"
@@ -31,14 +35,16 @@ export function EducationTable({
               <th
                 key={column}
                 scope="col"
-                className="whitespace-nowrap border-b border-border px-5 py-3.5 text-xs font-semibold text-foreground"
+                className={`whitespace-nowrap border-b border-border ${cellX} py-3.5 text-xs font-semibold text-foreground`}
               >
                 {column}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:px-5 [&>tr>td]:py-4 [&>tr>td]:align-middle">
+        <tbody
+          className={`divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:py-4 [&>tr>td]:align-middle ${dense ? "[&>tr>td]:px-4" : "[&>tr>td]:px-5"}`}
+        >
           {children}
         </tbody>
       </table>

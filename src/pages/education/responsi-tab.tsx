@@ -536,7 +536,9 @@ const ResponsiTab = () => {
 
       <EducationTable
         caption="Responsi and Study Club summaries"
-        columns={["Title", "Course", "Academic Period", "Exam Type", "PIC", "Status", "Last Updated", "Actions"]}
+        columns={["Title", "Course", "Period", "PIC", "Status", "Actions"]}
+        minWidth="min-w-[860px]"
+        dense
         state={
           isLoading ? (
             <p role="status">Loading summaries...</p>
@@ -559,7 +561,7 @@ const ResponsiTab = () => {
                        className="cursor-pointer"
                        onClick={() => navigate(editorUrl(row.id))}
                     >
-                       <td className="min-w-64">
+                       <td className="min-w-48">
                         <div className="flex items-center gap-3">
                           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-semantic-info-background text-primary">
                             <FileText aria-hidden="true" className="size-4" />
@@ -573,24 +575,21 @@ const ResponsiTab = () => {
                            </Link>
                         </div>
                       </td>
-                       <td className="min-w-40 text-muted-foreground">
+                       <td className="min-w-28 text-muted-foreground">
                         {row.course}
                       </td>
-                       <td className="text-muted-foreground">
-                        {row.academicPeriod}
+                       <td className="whitespace-nowrap leading-5 text-muted-foreground">
+                        <span className="block">{row.academicPeriod}</span>
+                        <span className="block text-xs">{row.examType}</span>
                       </td>
-                       <td className="text-muted-foreground">
-                        {row.examType}
-                      </td>
-                       <td className="min-w-40 leading-5 text-muted-foreground">
+                       <td className="min-w-28 leading-5 text-muted-foreground">
                         {row.pic}
                       </td>
-                       <td>
+                       <td className="whitespace-nowrap">
                         <ResponsiStatusBadge status={row.status} />
-                      </td>
-                       <td className="whitespace-nowrap text-xs leading-5 text-muted-foreground">
-                        <span className="block">{updatedAt.date}</span>
-                        <span className="block">{updatedAt.time}</span>
+                        <span className="mt-1.5 block text-xs leading-5 text-muted-foreground">
+                          Updated {updatedAt.date}, {updatedAt.time}
+                        </span>
                       </td>
                        <td>
                          <div className="flex items-center gap-2">
