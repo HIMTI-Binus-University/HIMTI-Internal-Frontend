@@ -179,7 +179,7 @@ const CourseGroupsTab = () => {
         </p>
       </div>
 
-      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="flex min-h-0 min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             <label className="sr-only" htmlFor="course-group-search">
@@ -209,7 +209,7 @@ const CourseGroupsTab = () => {
 
           <EducationTable
             caption="Course groups"
-            minWidth="min-w-[480px]"
+            minWidth="min-w-[360px]"
             columns={["Course", "Code", "Actions"]}
             state={
               isLoading ? (
@@ -228,7 +228,7 @@ const CourseGroupsTab = () => {
           >
             {!isError && filteredCourses.map((course) => (
               <tr key={course.id} className={course.id === selectedCourse?.id ? "bg-muted/40" : undefined}>
-                <td className="min-w-64">
+                <td className="min-w-40">
                   <button
                     type="button"
                     className="min-h-11 break-words text-left font-semibold underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-ring"
@@ -323,7 +323,7 @@ const CourseGroupsTab = () => {
                     </span>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 2xl:grid-cols-3">
                     {/* Responsi Card */}
                     <div className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
                       <div>
