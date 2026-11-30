@@ -179,7 +179,7 @@ const CourseGroupsTab = () => {
         </p>
       </div>
 
-      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex min-h-0 min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             <label className="sr-only" htmlFor="course-group-search">
@@ -209,6 +209,7 @@ const CourseGroupsTab = () => {
 
           <EducationTable
             caption="Course groups"
+            minWidth="min-w-[480px]"
             columns={["Course", "Code", "Actions"]}
             state={
               isLoading ? (
@@ -227,7 +228,7 @@ const CourseGroupsTab = () => {
           >
             {!isError && filteredCourses.map((course) => (
               <tr key={course.id} className={course.id === selectedCourse?.id ? "bg-muted/40" : undefined}>
-                <td className="min-w-36">
+                <td className="min-w-64">
                   <button
                     type="button"
                     className="min-h-11 break-words text-left font-semibold underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-ring"

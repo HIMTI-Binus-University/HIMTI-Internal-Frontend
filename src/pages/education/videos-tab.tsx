@@ -210,12 +210,12 @@ const VideosTab = () => {
             {!videos.isError && videos.data?.data.map((video) => {
               const safeId = /^[A-Za-z0-9_-]{11}$/.test(video.youtubeVideoId) ? video.youtubeVideoId : null;
               return <tr key={video.id}>
-                <td className="min-w-56"><div className="flex items-center gap-3">
+                <td className="min-w-72"><div className="flex items-center gap-3">
                   {safeId ? <img src={`https://i.ytimg.com/vi/${safeId}/default.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-20 shrink-0 rounded-md bg-muted object-cover" /> : <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-md bg-muted"><CirclePlay aria-hidden="true" className="size-5" /></span>}
                   <span className="font-semibold text-foreground">{video.title}</span>
                 </div></td>
-                <td className="min-w-40"><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></td>
-                <td className="min-w-32 text-muted-foreground">{video.session.course.name}</td>
+                <td className="min-w-52"><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></td>
+                <td className="min-w-40 text-muted-foreground">{video.session.course.name}</td>
                 <td><span className={video.status === "PUBLISHED" ? "rounded-md bg-semantic-success-background px-2 py-1 text-xs font-medium text-semantic-success" : "rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"}>{video.status === "PUBLISHED" ? "Published" : "Draft"}</span></td>
                 <td><div className="flex gap-2">
                   <EducationTableAction onClick={(event) => openEditor(video, event.currentTarget)} aria-label={`Edit ${video.title}`}><Pencil aria-hidden="true" /></EducationTableAction>

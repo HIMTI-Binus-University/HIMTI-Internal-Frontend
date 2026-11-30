@@ -559,7 +559,7 @@ const ResponsiTab = () => {
                        className="cursor-pointer"
                        onClick={() => navigate(editorUrl(row.id))}
                     >
-                       <td className="min-w-48">
+                       <td className="min-w-64">
                         <div className="flex items-center gap-3">
                           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-semantic-info-background text-primary">
                             <FileText aria-hidden="true" className="size-4" />
@@ -573,7 +573,7 @@ const ResponsiTab = () => {
                            </Link>
                         </div>
                       </td>
-                       <td className="min-w-32 text-muted-foreground">
+                       <td className="min-w-40 text-muted-foreground">
                         {row.course}
                       </td>
                        <td className="text-muted-foreground">
@@ -582,7 +582,7 @@ const ResponsiTab = () => {
                        <td className="text-muted-foreground">
                         {row.examType}
                       </td>
-                       <td className="min-w-32 leading-5 text-muted-foreground">
+                       <td className="min-w-40 leading-5 text-muted-foreground">
                         {row.pic}
                       </td>
                        <td>

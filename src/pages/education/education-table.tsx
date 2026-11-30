@@ -7,20 +7,23 @@ export function EducationTable({
   columns,
   children,
   state,
+  minWidth = "min-w-[720px]",
 }: {
   caption: string;
   columns: readonly string[];
   children?: ReactNode;
   state?: ReactNode;
+  /** Tailwind min-width class for the table; the region scrolls horizontally below it. */
+  minWidth?: string;
 }) {
   return (
     <div
       role="region"
       aria-label={caption}
       tabIndex={0}
-      className="min-h-0 min-w-0 max-h-[55dvh] overflow-auto rounded-xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="w-full min-w-0 max-h-[75dvh] overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <table className="w-full text-left text-sm">
+      <table className={`w-full ${minWidth} text-left text-sm`}>
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 bg-card">
           <tr>
@@ -28,14 +31,14 @@ export function EducationTable({
               <th
                 key={column}
                 scope="col"
-                className="whitespace-nowrap border-b border-border px-4 py-3 text-xs font-semibold text-foreground"
+                className="whitespace-nowrap border-b border-border px-5 py-3.5 text-xs font-semibold text-foreground"
               >
                 {column}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:px-4 [&>tr>td]:py-3">
+        <tbody className="divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:px-5 [&>tr>td]:py-4 [&>tr>td]:align-middle">
           {children}
         </tbody>
       </table>
