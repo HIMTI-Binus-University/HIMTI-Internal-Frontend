@@ -1,3 +1,4 @@
+import { educationSummaryPermissions } from "@/types/route";
 import { Route } from "@/types/route";
 import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
@@ -19,6 +20,8 @@ import CertificateGeneratorPage from "@/pages/certificates";
 import ElectionsPage from "@/pages/elections";
 import ElectionEditorPage from "@/pages/elections/editor";
 import ElectionWorkspacePage from "@/pages/elections/workspace";
+import EducationPage from "@/pages/education";
+import SummaryEditorPage from "@/pages/education/summary-editor-page";
 import HimtiKitDashboardPage from "@/pages/himti-kit";
 
 export const publicRoutes: Route[] = [
@@ -108,8 +111,9 @@ export const publicRoutes: Route[] = [
     path: "/himti-kit",
     isEnabled: true,
     isProtected: true,
+    // Permission only: the backend checks manage_himti_kit alone, so a role
+    // bypass here would show a page whose requests all return 403.
     requiredPermission: "manage_himti_kit",
-    allowedRoles: ["Admin", "General Manager", "Manager"],
     group: "Tools",
   },
   {
@@ -217,6 +221,31 @@ export const publicRoutes: Route[] = [
     requiredPermission: "manage_elections",
   },
   {
+    key: "router-education",
+    title: "Education",
+    description: "Summaries, schedules, videos, and course groups",
+    component: EducationPage,
+    path: "/education",
+    isEnabled: true,
+    isProtected: true,
+    requiredPermission: "manage_education",
+    alternatePermissions: educationSummaryPermissions,
+    allowedRoles: ["Admin"],
+    group: "Tools",
+  },
+  {
+    key: "router-education-summary-editor",
+    title: "Summary editor",
+    description: "Create or edit an Education summary",
+    component: SummaryEditorPage,
+    path: "/education/summaries/:id",
+    isEnabled: true,
+    isProtected: true,
+    requiredPermission: "manage_education",
+    alternatePermissions: educationSummaryPermissions,
+    allowedRoles: ["Admin"],
+  },
+  {
     key: "router-rbac-permissions",
     title: "Permissions",
     description: "RBAC Permissions Management",
@@ -313,6 +342,7 @@ export const getAccessibleInternalRoutes = (
       route.group &&
       route.requiredPermission &&
       (permissions.includes(route.requiredPermission) ||
+        route.alternatePermissions?.some((permission) => permissions.includes(permission)) ||
         route.allowedRoles?.some((role) => roles.includes(role))),
   );
 

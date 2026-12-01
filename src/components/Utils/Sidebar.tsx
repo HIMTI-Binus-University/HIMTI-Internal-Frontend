@@ -14,6 +14,7 @@ import { authClient } from "@/utils/auth-client";
 import {
   Award,
   BadgeCheck,
+  BookOpen,
   CalendarDays,
   Vote,
   ChevronDown,
@@ -40,6 +41,7 @@ const routeIconMap: Record<string, LucideIcon> = {
   "router-events": CalendarDays,
   "router-event-groups": Layers3,
   "router-elections": Vote,
+  "router-education": BookOpen,
   "router-batches": Layers3,
   "router-certificate-generator": Award,
   "router-rbac-permissions": KeyRound,
@@ -124,6 +126,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       (route) =>
         !route.requiredPermission ||
         meData?.permissions.includes(route.requiredPermission) ||
+        route.alternatePermissions?.some((permission) => meData?.permissions.includes(permission)) ||
         route.allowedRoles?.some((role) => meData?.roles.includes(role)),
     );
 

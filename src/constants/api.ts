@@ -78,6 +78,12 @@ export const Api = {
   eventRegistrationForm: "/api/internal/events/:id/registration-form",
   eventRegistrationFormAction:
     "/api/internal/events/:id/registration-form/:action",
+  // Education administration endpoints
+  courseGroups: "/api/internal/education/course-groups",
+  responsi: "/api/internal/education/responsi",
+  educationVideos: "/api/internal/education/videos",
+  studyClubs: "/api/internal/education/study-clubs",
+
   // Election administration endpoints
   elections: "/api/internal/elections",
   election: "/api/internal/elections/:electionId",
@@ -96,8 +102,10 @@ export const Api = {
   // HIMTI KIT administration endpoints
   himtiKitResources: "/api/himti-kit/resources",
   himtiKitResource: "/api/himti-kit/resources/:id",
+  himtiKitResourceBulk: "/api/himti-kit/resources/bulk-import",
   himtiKitSoftwares: "/api/himti-kit/software",
   himtiKitSoftware: "/api/himti-kit/software/:id",
+  himtiKitSoftwareBulk: "/api/himti-kit/software/bulk-import",
   himtiKitAttendees: "/api/himti-kit/attendees",
   himtiKitAttendeeBulk: "/api/himti-kit/attendees/bulk-import",
   himtiKitAttendee: "/api/himti-kit/attendees/:id",
