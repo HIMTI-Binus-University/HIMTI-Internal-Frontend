@@ -26,6 +26,7 @@ import {
 import type { EducationVideo, EducationVideoStatus } from "@/types/education";
 import { getYouTubeVideoId } from "./youtube";
 import { EducationTable, EducationTableAction } from "./education-table";
+import { normalizeEducationUrl } from "./url-input";
 
 const PAGE_SIZE = 10;
 function VideoSelect(props: ComponentPropsWithoutRef<"select">) {
@@ -87,7 +88,10 @@ const VideosTab = () => {
   const updateVideo = useUpdateEducationVideo();
   const deleteVideo = useDeleteEducationVideo();
   const isSaving = createVideo.isPending || updateVideo.isPending;
-  const videoId = getYouTubeVideoId(youtubeUrl);
+  const normalizedYoutubeUrl = normalizeEducationUrl(youtubeUrl);
+  const videoId = normalizedYoutubeUrl
+    ? getYouTubeVideoId(normalizedYoutubeUrl)
+    : null;
   const totalPages = Math.max(1, videos.data?.pagination.totalPages ?? 1);
   const total = videos.data?.pagination.total ?? 0;
 
@@ -115,7 +119,7 @@ const VideosTab = () => {
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!title.trim() || !sessionId || !videoId) {
+    if (!title.trim() || !sessionId || !normalizedYoutubeUrl || !videoId) {
       setFormError("Enter a title, select a session, and provide a valid YouTube video URL.");
       return;
     }
@@ -125,7 +129,7 @@ const VideosTab = () => {
     }
     setFormError("");
     try {
-      const payload = { title: title.trim(), sessionId, youtubeUrl: youtubeUrl.trim() };
+      const payload = { title: title.trim(), sessionId, youtubeUrl: normalizedYoutubeUrl };
       if (editing) await updateVideo.mutateAsync({ id: editing.id, ...payload });
       else await createVideo.mutateAsync(payload);
       notify(editing ? "Video updated." : "Video added as a draft.", "success");
@@ -252,7 +256,25 @@ const VideosTab = () => {
               {!sessions.isLoading && !sessions.isError && sessions.data?.length === 0 && <p className="text-sm text-muted-foreground">No Education sessions are available. Create a session first, then add its recording.</p>}
               <p className="text-xs text-muted-foreground">The course is taken from the selected session.</p>
             </div>
-            <div className="space-y-2"><Label htmlFor="video-url">YouTube video URL</Label><Input id="video-url" type="url" value={youtubeUrl} maxLength={2048} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." required aria-describedby="video-url-help" /><p id="video-url-help" className="text-xs text-muted-foreground">Use a YouTube video link. Playlists and other sites are not supported.</p></div>
+            <div className="space-y-2">
+              <Label htmlFor="video-url">YouTube video URL</Label>
+              <Input
+                id="video-url"
+                inputMode="url"
+                value={youtubeUrl}
+                maxLength={2048}
+                onChange={(event) => setYoutubeUrl(event.target.value)}
+                onBlur={() => {
+                  if (normalizedYoutubeUrl !== null) setYoutubeUrl(normalizedYoutubeUrl);
+                }}
+                placeholder="https://www.youtube.com/watch?v=..."
+                required
+                aria-describedby="video-url-help"
+              />
+              <p id="video-url-help" className="text-xs text-muted-foreground">
+                Use a YouTube video link. Playlists and other sites are not supported.
+              </p>
+            </div>
             {youtubeUrl.trim() && !videoId && <p className="text-sm text-destructive" role="alert">Enter a valid YouTube video URL.</p>}
             {videoId && <div className="space-y-2"><p className="text-sm font-medium text-foreground">Preview</p><iframe title="YouTube video preview" src={`https://www.youtube-nocookie.com/embed/${videoId}`} className="aspect-video w-full rounded-lg border border-border" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>}
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}

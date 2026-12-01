@@ -10,10 +10,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import StudyClubsTab from "./study-clubs-tab";
 import {
   sessionStatus,
-  studyClubLinkError,
   toWibInput,
   type StudyClubSession,
 } from "./study-clubs";
+import { normalizeEducationUrl } from "./url-input";
 
 const mocks = vi.hoisted(() => ({
   courses: {
@@ -248,9 +248,7 @@ describe("Schedules API integration", () => {
       target: { value: "javascript:alert(1)" },
     });
     fireEvent.submit(form);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter a complete link",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid URL.");
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -267,14 +265,16 @@ describe("Schedules API integration", () => {
       fireEvent.blur(input);
       expect(input).toHaveAttribute("aria-invalid", "true");
       expect(input).toBeInvalid();
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "http:// or https://",
-      );
+      expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid URL.");
       fireEvent.change(input, {
-        target: { value: "https://example.com/session" },
+        target: { value: "example.com/session" },
       });
       expect(input).toHaveAttribute("aria-invalid", "false");
       expect(input).toBeValid();
+      if (label === "Meeting URL (optional)") {
+        fireEvent.blur(input);
+        expect(input).toHaveValue("https://example.com/session");
+      }
     }
     fireEvent.click(screen.getByRole("button", { name: "Save session" }));
     await waitFor(() =>
@@ -288,16 +288,17 @@ describe("Schedules API integration", () => {
   });
 
   it("accepts optional HTTP(S) links and rejects text, malformed schemes and credentials", () => {
+    expect(normalizeEducationUrl("example.com")).toBe("https://example.com/");
     for (const value of [
       "",
       "https://example.com/path?q=1",
       "http://localhost:3000/meeting",
     ]) {
-      expect(studyClubLinkError(value)).toBe("");
+      expect(normalizeEducationUrl(value)).toBe(value);
     }
     for (const value of [
       "not a link",
-      "example.com",
+      "/example.com",
       "https:example.com",
       "https:///example.com",
       "ftp://example.com",
@@ -305,7 +306,7 @@ describe("Schedules API integration", () => {
       "https://example.com/a b",
       "https://user:password@example.com",
     ]) {
-      expect(studyClubLinkError(value)).not.toBe("");
+      expect(normalizeEducationUrl(value)).toBeNull();
     }
   });
 

@@ -1,6 +1,25 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import ResponsiEditor from "./responsi-editor";
+
+// JSDOM does not measure text ranges when ProseMirror scrolls to the selection.
+const rangeGeometry = {
+  getClientRects: () => [],
+  getBoundingClientRect: () => new DOMRect(),
+};
+const missingRangeMethods = Object.entries(rangeGeometry).filter(
+  ([name]) => !(name in Range.prototype),
+);
+
+beforeAll(() => {
+  for (const [name, value] of missingRangeMethods)
+    Object.defineProperty(Range.prototype, name, { value, configurable: true });
+});
+
+afterAll(() => {
+  for (const [name] of missingRangeMethods)
+    Reflect.deleteProperty(Range.prototype, name);
+});
 
 it("renders stored Markdown with code highlighting, math, tables and safe images", async () => {
   const onChange = vi.fn();
@@ -50,6 +69,16 @@ it("inserts formatted math and rejects non-HTTPS links", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Apply link" }));
   expect(screen.getByRole("alert")).toHaveTextContent("HTTPS");
   expect(onChange).toHaveBeenCalledTimes(1);
+  const linkInput = screen.getByLabelText("Link URL");
+  fireEvent.change(linkInput, {
+    target: { value: "example.org/resource" },
+  });
+  fireEvent.blur(linkInput);
+  expect(linkInput).toHaveValue("https://example.org/resource");
+  fireEvent.click(screen.getByRole("button", { name: "Apply link" }));
+  expect(onChange).toHaveBeenLastCalledWith(
+    expect.stringContaining("](https://example.org/resource)"),
+  );
 });
 
 it("exposes icon-only formatting controls with labels and pressed states", async () => {

@@ -104,7 +104,7 @@ describe("VideosTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add video" }));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  Limits recording  " } });
     fireEvent.change(screen.getByLabelText("Session"), { target: { value: "session-1" } });
-    fireEvent.change(screen.getByLabelText("YouTube video URL"), { target: { value: "https://youtu.be/dQw4w9WgXcQ?t=20" } });
+    fireEvent.change(screen.getByLabelText("YouTube video URL"), { target: { value: "youtu.be/dQw4w9WgXcQ?t=20" } });
     expect(screen.getByTitle("YouTube video preview")).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
     fireEvent.click(screen.getByRole("button", { name: "Add draft" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({ title: "Limits recording", sessionId: "session-1", youtubeUrl: "https://youtu.be/dQw4w9WgXcQ?t=20" }));

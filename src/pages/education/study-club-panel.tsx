@@ -25,10 +25,10 @@ import {
   formatSessionDate,
   formatSessionTime,
   toWibInput,
-  studyClubLinkError,
   type StudyClubSession,
   type StudyClubPayload,
 } from "./study-clubs";
+import { normalizeEducationUrl } from "./url-input";
 
 const CAMPUSES = [
   "Alam Sutera",
@@ -107,8 +107,10 @@ export default function StudyClubPanel({
   ];
   const onCampus = venue !== null && CAMPUSES.includes(venue);
 
-  const validateLink = (input: HTMLInputElement) => {
-    const message = studyClubLinkError(input.value);
+  const validateLink = (input: HTMLInputElement, format = false) => {
+    const url = normalizeEducationUrl(input.value);
+    if (format && url !== null) input.value = url;
+    const message = url === null ? "Enter a valid URL." : "";
     input.setCustomValidity(message);
     setLinkErrors((current) => ({ ...current, [input.name]: message }));
   };
@@ -137,12 +139,11 @@ export default function StudyClubPanel({
       endsAt <= startsAt
     )
       return setError("End date and time must be after the start.");
-    const invalidLink = ["meetingUrl", "registrationUrl"].find((name) =>
-      studyClubLinkError(text(name)),
-    );
-    if (invalidLink) {
+    const meetingUrl = normalizeEducationUrl(text("meetingUrl"));
+    const registrationUrl = normalizeEducationUrl(text("registrationUrl"));
+    if (meetingUrl === null || registrationUrl === null) {
       const input = event.currentTarget.elements.namedItem(
-        invalidLink,
+        meetingUrl === null ? "meetingUrl" : "registrationUrl",
       ) as HTMLInputElement;
       validateLink(input);
       input.focus();
@@ -174,8 +175,8 @@ export default function StudyClubPanel({
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
         location,
-        meetingUrl: text("meetingUrl"),
-        registrationUrl: text("registrationUrl"),
+        meetingUrl,
+        registrationUrl,
         capacity,
         ...((isPublic || session?.isPublic) && { isPublic }),
       });
@@ -467,23 +468,17 @@ export default function StudyClubPanel({
                     <Input
                       id="session-meeting"
                       name="meetingUrl"
-                      type="url"
+                      inputMode="url"
                       defaultValue={session?.meetingUrl}
                       maxLength={2048}
                       className="h-11"
                       placeholder="https://example.com/meeting"
                       aria-invalid={Boolean(linkErrors.meetingUrl)}
-                      aria-describedby="session-meeting-help session-meeting-error"
+                      aria-describedby="session-meeting-error"
                       onChange={(event) => changeLink(event.currentTarget)}
-                      onBlur={(event) => validateLink(event.currentTarget)}
+                      onBlur={(event) => validateLink(event.currentTarget, true)}
                       onInvalid={(event) => validateLink(event.currentTarget)}
                     />
-                    <p
-                      id="session-meeting-help"
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Use a full http:// or https:// link.
-                    </p>
                     <p
                       id="session-meeting-error"
                       role={linkErrors.meetingUrl ? "alert" : undefined}
@@ -503,24 +498,17 @@ export default function StudyClubPanel({
                     <Input
                       id="session-registration"
                       name="registrationUrl"
-                      type="url"
+                      inputMode="url"
                       defaultValue={session?.registrationUrl}
                       maxLength={2048}
                       className="h-11"
                       placeholder="https://example.com/register"
                       aria-invalid={Boolean(linkErrors.registrationUrl)}
-                      aria-describedby="session-registration-help session-registration-error"
+                      aria-describedby="session-registration-error"
                       onChange={(event) => changeLink(event.currentTarget)}
-                      onBlur={(event) => validateLink(event.currentTarget)}
+                      onBlur={(event) => validateLink(event.currentTarget, true)}
                       onInvalid={(event) => validateLink(event.currentTarget)}
                     />
-                    <p
-                      id="session-registration-help"
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Use a full http:// or https:// link to the registration
-                      form.
-                    </p>
                     <p
                       id="session-registration-error"
                       role={linkErrors.registrationUrl ? "alert" : undefined}

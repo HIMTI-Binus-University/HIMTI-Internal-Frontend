@@ -568,7 +568,7 @@ const ResponsiTab = () => {
                           </span>
                            <Link
                              to={editorUrl(row.id)}
-                             className="min-h-11 break-words text-left text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                              className="flex min-h-11 items-center break-words text-left text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                              onClick={(event) => event.stopPropagation()}
                           >
                             {row.title}

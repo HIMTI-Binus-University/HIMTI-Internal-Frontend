@@ -51,6 +51,7 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { normalizeEducationUrl } from "./url-input";
 
 function publicHttpsUrl(value: string) {
   try {
@@ -312,8 +313,10 @@ export default function ResponsiEditor({
     if (!input) return;
     const data = new FormData(event.currentTarget);
     if (insert === "Link" || insert === "Image") {
-      const url = publicHttpsUrl(input);
-      if (!url) return setError("Enter a valid HTTPS URL without credentials.");
+      const normalized = normalizeEducationUrl(input);
+      if (!normalized) return setError("Enter a valid URL.");
+      const url = publicHttpsUrl(normalized);
+      if (!url) return setError("Summary links and images require HTTPS.");
       if (insert === "Link") {
         if (editor.state.selection.empty && !editor.isActive("link")) {
           const label = String(data.get("label") ?? "").trim() || url;
@@ -547,6 +550,12 @@ export default function ResponsiEditor({
               ref={insertInput}
               id="responsi-insert-option"
               value={field}
+              inputMode={isUrl ? "url" : undefined}
+              onBlur={() => {
+                if (!isUrl) return;
+                const normalized = normalizeEducationUrl(field);
+                if (normalized !== null) setField(normalized);
+              }}
               onChange={(event) => {
                 setField(event.target.value);
                 setError("");
