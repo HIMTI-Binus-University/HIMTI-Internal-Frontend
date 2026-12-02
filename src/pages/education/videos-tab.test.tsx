@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderView, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import VideosTab from "./videos-tab";
+
+const render = (view: ReactElement, url = "/education?tab=videos") =>
+  renderView(view, {
+    wrapper: ({ children }) => <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>,
+  });
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -50,6 +57,15 @@ beforeEach(() => {
 });
 
 describe("VideosTab", () => {
+  it("uses the course from a deep link and lets the user clear it", () => {
+    render(<VideosTab />, "/education?tab=videos&courseId=course-1");
+    const filter = screen.getByLabelText("Filter videos by course");
+    expect(filter).toHaveValue("course-1");
+    expect(mocks.videos).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: "course-1", page: 1 }));
+    fireEvent.change(filter, { target: { value: "" } });
+    expect(mocks.videos).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: undefined, page: 1 }));
+  });
+
   it("returns keyboard focus to the editor button after closing", async () => {
     render(<VideosTab />);
     const add = screen.getByRole("button", { name: "Add video" });
@@ -88,7 +104,7 @@ describe("VideosTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add video" }));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  Limits recording  " } });
     fireEvent.change(screen.getByLabelText("Session"), { target: { value: "session-1" } });
-    fireEvent.change(screen.getByLabelText("YouTube video URL"), { target: { value: "https://youtu.be/dQw4w9WgXcQ?t=20" } });
+    fireEvent.change(screen.getByLabelText("YouTube video URL"), { target: { value: "youtu.be/dQw4w9WgXcQ?t=20" } });
     expect(screen.getByTitle("YouTube video preview")).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
     fireEvent.click(screen.getByRole("button", { name: "Add draft" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({ title: "Limits recording", sessionId: "session-1", youtubeUrl: "https://youtu.be/dQw4w9WgXcQ?t=20" }));
@@ -115,12 +131,15 @@ describe("VideosTab", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it("explains when session integration is unavailable", () => {
-    mocks.sessions.mockReturnValue({ data: [], isLoading: false, isError: false, isUnavailable: true, refetch: mocks.refetch });
+  it("offers Study Club and Responsi sessions in the editor", () => {
+    mocks.sessions.mockReturnValue({
+      data: [session, { ...session, id: "session-2", title: "Limits practice", type: "STUDY_CLUB" }],
+      isLoading: false, isError: false, refetch: mocks.refetch,
+    });
     render(<VideosTab />);
     fireEvent.click(screen.getByRole("button", { name: "Add video" }));
-    expect(screen.getByText(/Session integration is not available yet/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add draft" })).toBeDisabled();
+    expect(screen.getByRole("option", { name: /Limits review.*Responsi/ })).toHaveValue("session-1");
+    expect(screen.getByRole("option", { name: /Limits practice.*Study Club/ })).toHaveValue("session-2");
   });
 
   it("offers a retry and prevents saving when sessions cannot be loaded", () => {

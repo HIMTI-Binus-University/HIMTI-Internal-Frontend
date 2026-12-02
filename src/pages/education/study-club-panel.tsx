@@ -18,16 +18,31 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import type { CourseGroup } from "@/types/education";
 import { backendMessage } from "@/components/notification";
 import {
   formatSessionDate,
   formatSessionTime,
   toWibInput,
-  studyClubLinkError,
   type StudyClubSession,
   type StudyClubPayload,
 } from "./study-clubs";
+import { normalizeEducationUrl } from "./url-input";
+
+const CAMPUSES = [
+  "Alam Sutera",
+  "Anggrek",
+  "Syahdan",
+  "Kijang",
+  "Bekasi",
+  "JWC",
+  "fX Sudirman",
+  "Bandung",
+  "Malang",
+  "Semarang",
+];
+const ROOM_SEPARATOR = " · ";
 
 interface Props {
   session: StudyClubSession | null;
@@ -71,9 +86,31 @@ export default function StudyClubPanel({
       : courses;
   const startWib = session ? toWibInput(session.startsAt) : "";
   const endWib = session ? toWibInput(session.endsAt) : "";
+  const previousLocation = session?.location ?? "";
+  const previousCampus = CAMPUSES.find((campus) =>
+    previousLocation.startsWith(`${campus}${ROOM_SEPARATOR}`),
+  );
+  const previousRoom = previousCampus
+    ? previousLocation.slice(previousCampus.length + ROOM_SEPARATOR.length)
+    : "";
+  const hasLegacyLocation =
+    Boolean(previousLocation) && previousLocation !== "Online" && !previousCampus;
+  const [venue, setVenue] = useState<string | null>(
+    previousCampus ??
+      (hasLegacyLocation ? "legacy" : session ? "Online" : null),
+  );
+  const venueOptions = [
+    ...[...CAMPUSES, "Online"].map((label) => ({ value: label, label })),
+    ...(hasLegacyLocation
+      ? [{ value: "legacy", label: "Keep existing location" }]
+      : []),
+  ];
+  const onCampus = venue !== null && CAMPUSES.includes(venue);
 
-  const validateLink = (input: HTMLInputElement) => {
-    const message = studyClubLinkError(input.value);
+  const validateLink = (input: HTMLInputElement, format = false) => {
+    const url = normalizeEducationUrl(input.value);
+    if (format && url !== null) input.value = url;
+    const message = url === null ? "Enter a valid URL." : "";
     input.setCustomValidity(message);
     setLinkErrors((current) => ({ ...current, [input.name]: message }));
   };
@@ -102,12 +139,11 @@ export default function StudyClubPanel({
       endsAt <= startsAt
     )
       return setError("End date and time must be after the start.");
-    const invalidLink = ["meetingUrl", "registrationUrl"].find((name) =>
-      studyClubLinkError(text(name)),
-    );
-    if (invalidLink) {
+    const meetingUrl = normalizeEducationUrl(text("meetingUrl"));
+    const registrationUrl = normalizeEducationUrl(text("registrationUrl"));
+    if (meetingUrl === null || registrationUrl === null) {
       const input = event.currentTarget.elements.namedItem(
-        invalidLink,
+        meetingUrl === null ? "meetingUrl" : "registrationUrl",
       ) as HTMLInputElement;
       validateLink(input);
       input.focus();
@@ -122,10 +158,15 @@ export default function StudyClubPanel({
       return setError(
         "Capacity must be a positive whole number up to 2,147,483,647.",
       );
-    if (!text("location") && !text("meetingUrl"))
-      return setError("Add a location or an online meeting link.");
+    if (!venue) return setError("Select a campus or Online.");
+    const room = text("room");
+    if (onCampus && !room) return setError("Enter a room for the selected campus.");
+    const location = onCampus
+      ? `${venue}${ROOM_SEPARATOR}${room}`
+      : venue === "legacy" ? previousLocation : "Online";
     try {
       setSaving(true);
+      const isPublic = data.has("isPublic");
       await onSave({
         title: text("title"),
         type: text("type") === "Responsi" ? "Responsi" : "Study Club",
@@ -133,10 +174,11 @@ export default function StudyClubPanel({
         description: text("description"),
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
-        location: text("location"),
-        meetingUrl: text("meetingUrl"),
-        registrationUrl: text("registrationUrl"),
+        location,
+        meetingUrl,
+        registrationUrl,
         capacity,
+        ...((isPublic || session?.isPublic) && { isPublic }),
       });
     } catch (cause) {
       setError(
@@ -380,19 +422,45 @@ export default function StudyClubPanel({
                 </legend>
                 <div className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="session-location">Location</Label>
-                    <Input
-                      id="session-location"
-                      name="location"
-                      defaultValue={session?.location}
-                      maxLength={255}
-                      className="h-11"
-                      placeholder="Room, campus, or venue"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Add a location or a meeting link for online sessions.
-                    </p>
+                    <Label htmlFor="session-location">Campus or online</Label>
+                    <Select
+                      value={venue}
+                      onValueChange={setVenue}
+                      name="venue"
+                      items={venueOptions}
+                      required
+                    >
+                      <SelectTrigger id="session-location" className="h-11">
+                        <SelectValue placeholder="Select a campus or Online" />
+                      </SelectTrigger>
+                      <SelectContent portalContainer={panelContainer}>
+                        {venueOptions.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
+                  {onCampus && (
+                    <div className="space-y-2">
+                      <Label htmlFor="session-room">Room</Label>
+                      <Input
+                        id="session-room"
+                        name="room"
+                        defaultValue={previousRoom}
+                        maxLength={255 - (venue?.length ?? 0) - ROOM_SEPARATOR.length}
+                        className="h-11"
+                        placeholder="e.g. A1305"
+                        required
+                      />
+                    </div>
+                  )}
+                  {venue === "legacy" && (
+                    <p className="break-words text-sm text-muted-foreground">
+                      Current location: {previousLocation}
+                    </p>
+                  )}
                   <div className="space-y-2">
                     <Label htmlFor="session-meeting">
                       Meeting URL (optional)
@@ -400,23 +468,17 @@ export default function StudyClubPanel({
                     <Input
                       id="session-meeting"
                       name="meetingUrl"
-                      type="url"
+                      inputMode="url"
                       defaultValue={session?.meetingUrl}
                       maxLength={2048}
                       className="h-11"
                       placeholder="https://example.com/meeting"
                       aria-invalid={Boolean(linkErrors.meetingUrl)}
-                      aria-describedby="session-meeting-help session-meeting-error"
+                      aria-describedby="session-meeting-error"
                       onChange={(event) => changeLink(event.currentTarget)}
-                      onBlur={(event) => validateLink(event.currentTarget)}
+                      onBlur={(event) => validateLink(event.currentTarget, true)}
                       onInvalid={(event) => validateLink(event.currentTarget)}
                     />
-                    <p
-                      id="session-meeting-help"
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Use a full http:// or https:// link.
-                    </p>
                     <p
                       id="session-meeting-error"
                       role={linkErrors.meetingUrl ? "alert" : undefined}
@@ -436,24 +498,17 @@ export default function StudyClubPanel({
                     <Input
                       id="session-registration"
                       name="registrationUrl"
-                      type="url"
+                      inputMode="url"
                       defaultValue={session?.registrationUrl}
                       maxLength={2048}
                       className="h-11"
                       placeholder="https://example.com/register"
                       aria-invalid={Boolean(linkErrors.registrationUrl)}
-                      aria-describedby="session-registration-help session-registration-error"
+                      aria-describedby="session-registration-error"
                       onChange={(event) => changeLink(event.currentTarget)}
-                      onBlur={(event) => validateLink(event.currentTarget)}
+                      onBlur={(event) => validateLink(event.currentTarget, true)}
                       onInvalid={(event) => validateLink(event.currentTarget)}
                     />
-                    <p
-                      id="session-registration-help"
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Use a full http:// or https:// link to the registration
-                      form.
-                    </p>
                     <p
                       id="session-registration-error"
                       role={linkErrors.registrationUrl ? "alert" : undefined}
@@ -465,6 +520,19 @@ export default function StudyClubPanel({
                     >
                       {linkErrors.registrationUrl}
                     </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <Label htmlFor="session-public">Show on public schedule</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Students can see this session on the Education site.
+                      </p>
+                    </div>
+                    <Switch
+                      id="session-public"
+                      name="isPublic"
+                      defaultChecked={session?.isPublic}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="session-capacity">

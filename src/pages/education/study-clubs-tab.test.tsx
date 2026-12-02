@@ -10,10 +10,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import StudyClubsTab from "./study-clubs-tab";
 import {
   sessionStatus,
-  studyClubLinkError,
   toWibInput,
   type StudyClubSession,
 } from "./study-clubs";
+import { normalizeEducationUrl } from "./url-input";
 
 const mocks = vi.hoisted(() => ({
   courses: {
@@ -90,7 +90,7 @@ const selectOption = async (label: string, option: string) => {
     expect(trigger).toHaveAttribute("aria-expanded", "false"),
   );
 };
-const fillForm = async () => {
+const fillForm = async (venue = "Alam Sutera") => {
   fireEvent.change(screen.getByLabelText("Session title"), {
     target: { value: "Calculus review" },
   });
@@ -107,9 +107,11 @@ const fillForm = async () => {
   fireEvent.change(screen.getByLabelText("End time"), {
     target: { value: "12:00" },
   });
-  fireEvent.change(screen.getByLabelText("Location"), {
-    target: { value: "Room 302" },
-  });
+  await selectOption("Campus or online", venue);
+  if (venue !== "Online")
+    fireEvent.change(screen.getByLabelText("Room"), {
+      target: { value: "A1305" },
+    });
 };
 
 beforeEach(() => {
@@ -122,6 +124,15 @@ beforeEach(() => {
 });
 
 describe("Schedules API integration", () => {
+  it("shows all dates for the course linked from Course Groups", () => {
+    renderTab("/education?tab=schedules&course=Calculus&schedule=all");
+    expect(mocks.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ course: "Calculus", schedule: "all" }),
+    );
+    expect(screen.getByRole("combobox", { name: "Filter by schedule" }))
+      .toHaveTextContent("All Sessions");
+  });
+
   it("creates through the API with WIB converted to UTC and server-controlled fields omitted", async () => {
     renderTab();
     expect(
@@ -132,6 +143,7 @@ describe("Schedules API integration", () => {
       screen.getByRole("combobox", { name: "Session type" }),
     ).toHaveTextContent("Study Club");
     await fillForm();
+    fireEvent.click(screen.getByRole("switch", { name: "Show on public schedule" }));
     fireEvent.click(screen.getByRole("button", { name: "Save session" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -143,13 +155,31 @@ describe("Schedules API integration", () => {
       description: "",
       startsAt: "2099-11-04T03:00:00.000Z",
       endsAt: "2099-11-04T05:00:00.000Z",
-      location: "Room 302",
+      location: "Alam Sutera · A1305",
       meetingUrl: "",
       registrationUrl: "",
       capacity: null,
+      isPublic: true,
     });
     expect(screen.getByRole("status")).toHaveTextContent(
       "Session saved successfully",
+    );
+  });
+
+  it("creates an online session without a room and keeps the meeting link", async () => {
+    renderTab();
+    fireEvent.click(screen.getByRole("button", { name: "Create session" }));
+    await fillForm("Online");
+    expect(screen.queryByLabelText("Room")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Meeting URL (optional)"), {
+      target: { value: "https://example.com/meeting" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save session" }));
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+        location: "Online",
+        meetingUrl: "https://example.com/meeting",
+      })),
     );
   });
 
@@ -190,7 +220,8 @@ describe("Schedules API integration", () => {
       id: "session-1",
       payload: expect.objectContaining({
         title: "Updated session",
-        courseId: "algorithms",
+         courseId: "algorithms",
+         location: "Room 301",
         type: "Responsi",
       }),
     });
@@ -217,9 +248,7 @@ describe("Schedules API integration", () => {
       target: { value: "javascript:alert(1)" },
     });
     fireEvent.submit(form);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter a complete link",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid URL.");
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -236,14 +265,16 @@ describe("Schedules API integration", () => {
       fireEvent.blur(input);
       expect(input).toHaveAttribute("aria-invalid", "true");
       expect(input).toBeInvalid();
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "http:// or https://",
-      );
+      expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid URL.");
       fireEvent.change(input, {
-        target: { value: "https://example.com/session" },
+        target: { value: "example.com/session" },
       });
       expect(input).toHaveAttribute("aria-invalid", "false");
       expect(input).toBeValid();
+      if (label === "Meeting URL (optional)") {
+        fireEvent.blur(input);
+        expect(input).toHaveValue("https://example.com/session");
+      }
     }
     fireEvent.click(screen.getByRole("button", { name: "Save session" }));
     await waitFor(() =>
@@ -257,16 +288,17 @@ describe("Schedules API integration", () => {
   });
 
   it("accepts optional HTTP(S) links and rejects text, malformed schemes and credentials", () => {
+    expect(normalizeEducationUrl("example.com")).toBe("https://example.com/");
     for (const value of [
       "",
       "https://example.com/path?q=1",
       "http://localhost:3000/meeting",
     ]) {
-      expect(studyClubLinkError(value)).toBe("");
+      expect(normalizeEducationUrl(value)).toBe(value);
     }
     for (const value of [
       "not a link",
-      "example.com",
+      "/example.com",
       "https:example.com",
       "https:///example.com",
       "ftp://example.com",
@@ -274,7 +306,7 @@ describe("Schedules API integration", () => {
       "https://example.com/a b",
       "https://user:password@example.com",
     ]) {
-      expect(studyClubLinkError(value)).not.toBe("");
+      expect(normalizeEducationUrl(value)).toBeNull();
     }
   });
 

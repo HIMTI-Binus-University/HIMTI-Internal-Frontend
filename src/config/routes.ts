@@ -1,3 +1,4 @@
+import { educationSummaryPermissions } from "@/types/route";
 import { Route } from "@/types/route";
 import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
@@ -20,6 +21,7 @@ import ElectionsPage from "@/pages/elections";
 import ElectionEditorPage from "@/pages/elections/editor";
 import ElectionWorkspacePage from "@/pages/elections/workspace";
 import EducationPage from "@/pages/education";
+import SummaryEditorPage from "@/pages/education/summary-editor-page";
 import HimtiKitDashboardPage from "@/pages/himti-kit";
 
 export const publicRoutes: Route[] = [
@@ -227,8 +229,21 @@ export const publicRoutes: Route[] = [
     isEnabled: true,
     isProtected: true,
     requiredPermission: "manage_education",
+    alternatePermissions: educationSummaryPermissions,
     allowedRoles: ["Admin"],
     group: "Tools",
+  },
+  {
+    key: "router-education-summary-editor",
+    title: "Summary editor",
+    description: "Create or edit an Education summary",
+    component: SummaryEditorPage,
+    path: "/education/summaries/:id",
+    isEnabled: true,
+    isProtected: true,
+    requiredPermission: "manage_education",
+    alternatePermissions: educationSummaryPermissions,
+    allowedRoles: ["Admin"],
   },
   {
     key: "router-rbac-permissions",
@@ -327,6 +342,7 @@ export const getAccessibleInternalRoutes = (
       route.group &&
       route.requiredPermission &&
       (permissions.includes(route.requiredPermission) ||
+        route.alternatePermissions?.some((permission) => permissions.includes(permission)) ||
         route.allowedRoles?.some((role) => roles.includes(role))),
   );
 

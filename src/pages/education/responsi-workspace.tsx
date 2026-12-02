@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { HocuspocusProvider } from "@hocuspocus/provider";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   ArrowLeft,
   Clock3,
@@ -7,19 +8,19 @@ import {
   History,
   Save,
   Send,
-  Users,
 } from "lucide-react";
 
 import {
+  useApproveResponsi,
   useCreateResponsi,
-  useGetResponsi,
   useGetResponsiVersions,
+  useRestoreResponsiVersion,
   useUpdateResponsi,
 } from "@/api/education/queries";
+import { useGetMe } from "@/api/auth/queries";
 import { ResponsiStatusBadge } from "@/components/education/ResponsiStatusBadge";
-import { MarkdownTextarea } from "@/components/markdown-textarea";
+import { ConfirmAction } from "@/components/events/ConfirmAction";
 import { backendMessage, useNotification } from "@/components/notification";
-import { ResourceMarkdown } from "@/components/resource-markdown";
 import { Container } from "@/components/Utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,13 +42,24 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type {
+  ResponsiEditorCandidate,
   ResponsiStatus,
   ResponsiSummary,
   SummaryType,
 } from "@/types/education";
 
+import ResponsiEditors from "./responsi-editors";
+
+const ResponsiEditor = lazy(() => import("./responsi-editor"));
+
 type ResponsiWorkspaceProps = {
   summary: ResponsiSummary;
+  initialContent?: string;
+  initialApproval?: string | null;
+  initialCollaborationRevision?: number;
+  editorIds?: string[];
+  editors?: ResponsiEditorCandidate[];
+  initialPreview?: boolean;
   courseOptions: string[];
   periodOptions: string[];
   onClose: () => void;
@@ -75,13 +87,28 @@ Gunakan editor ini untuk menyusun materi bersama PIC dan kontributor.`;
 
 const ResponsiWorkspace = ({
   summary,
+  initialContent,
+  initialApproval,
+  initialCollaborationRevision,
+  editorIds,
+  editors,
+  initialPreview = false,
   courseOptions,
   periodOptions,
   onClose,
   onSaved,
 }: ResponsiWorkspaceProps) => {
   const notify = useNotification();
-  const [activeId, setActiveId] = useState(summary.id);
+  const { data: me } = useGetMe();
+  const hasPermission = (permission: string) =>
+    me?.permissions.includes("manage_education") ||
+    Boolean(me?.permissions.includes(permission));
+  const canEdit = me?.permissions.includes("manage_education") ||
+    Boolean(me && hasPermission("edit_education_summary") && editorIds?.includes(me.id));
+  const canSave = summary.id.startsWith("draft-")
+    ? hasPermission("create_education_summary")
+    : canEdit;
+  const activeId = summary.id;
   const [title, setTitle] = useState(summary.title);
   const [summaryType, setSummaryType] = useState<SummaryType>(
     summary.summaryType ?? "Responsi",
@@ -90,36 +117,80 @@ const ResponsiWorkspace = ({
   const [academicPeriod, setAcademicPeriod] = useState(summary.academicPeriod);
   const [examType, setExamType] = useState(summary.examType);
   const [pic, setPic] = useState(summary.pic);
-  const [content, setContent] = useState(() => buildEditorContent(summary));
+  const [content, setContent] = useState(() => initialContent ?? buildEditorContent(summary));
+  const [approval, setApproval] = useState(initialApproval);
+  const [revision, setRevision] = useState(initialCollaborationRevision);
   const [status, setStatus] = useState<ResponsiStatus>(summary.status);
+  const [editorsOpen, setEditorsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(initialPreview);
 
   const isDraftId = activeId.startsWith("draft-");
 
-  const { data: detailData } = useGetResponsi(isDraftId ? undefined : activeId);
+  const collaborationUrl = import.meta.env.VITE_EDUCATION_COLLABORATION_URL;
+  const shouldCollaborate = Boolean(
+    collaborationUrl && canEdit && revision !== undefined &&
+    (status === "DRAFT" || status === "UNDER_REVIEW") && !isDraftId,
+  );
+  const room = shouldCollaborate ? `${activeId}:${revision}` : null;
+  const [liveRoom, setLiveRoom] = useState<{ name: string; provider: HocuspocusProvider }>();
+  const [liveStatus, setLiveStatus] = useState("Connecting to live editing?");
+  const [liveReady, setLiveReady] = useState(false);
+
+  useEffect(() => {
+    if (!room || !collaborationUrl) return;
+    setLiveRoom(undefined);
+    setLiveReady(false);
+    setLiveStatus("Connecting to live editing?");
+    const provider = new HocuspocusProvider({
+      url: collaborationUrl,
+      name: room,
+      token: "session",
+      onSynced: ({ state }) => {
+        if (state) {
+          setLiveRoom({ name: room, provider });
+          setLiveReady(true);
+          setLiveStatus("Live editing connected");
+        }
+      },
+      onUnsyncedChanges: ({ number }) => setLiveReady(provider.synced && number === 0),
+      onDisconnect: () => {
+        setLiveReady(false);
+        setLiveStatus("Connection lost. Reconnecting?");
+      },
+      onAuthenticationFailed: () => {
+        setLiveReady(false);
+        setLiveStatus("Live editing access changed. Reload to reconnect.");
+      },
+    });
+    return () => {
+      provider.destroy();
+      provider.document.destroy();
+    };
+  }, [room, collaborationUrl]);
+
+  const liveProvider = liveRoom?.name === room ? liveRoom?.provider : undefined;
+
+  useEffect(() => setApproval(initialApproval), [initialApproval]);
+
   const { data: versions = [], isLoading: isLoadingVersions } =
     useGetResponsiVersions(isDraftId ? undefined : activeId);
 
   const createResponsiMutation = useCreateResponsi();
+  const approveResponsiMutation = useApproveResponsi();
   const updateResponsiMutation = useUpdateResponsi();
+  const restoreVersionMutation = useRestoreResponsiVersion();
   const isPending =
-    createResponsiMutation.isPending || updateResponsiMutation.isPending;
-
-  useEffect(() => {
-    if (detailData?.content !== undefined) {
-      setContent(detailData.content);
-    }
-    if (detailData?.status) {
-      setStatus(detailData.status);
-    }
-    if (detailData?.summaryType) setSummaryType(detailData.summaryType);
-  }, [detailData]);
+    createResponsiMutation.isPending ||
+    approveResponsiMutation.isPending ||
+    updateResponsiMutation.isPending ||
+    restoreVersionMutation.isPending ||
+    (shouldCollaborate && !liveReady);
 
   const reviewAction =
-    status === "DRAFT"
+    status === "DRAFT" && canSave
       ? { label: "Submit for review", next: "UNDER_REVIEW" as const }
-      : status === "UNDER_REVIEW"
+      : status === "UNDER_REVIEW" && approval && hasPermission("publish_education_summary")
         ? { label: "Publish summary", next: "PUBLISHED" as const }
         : null;
 
@@ -136,7 +207,6 @@ const ResponsiWorkspace = ({
           content,
           status: "DRAFT",
         });
-        setActiveId(created.id);
         setStatus(created.status);
         notify("Summary draft saved successfully.", "success");
         onSaved?.(created);
@@ -149,10 +219,12 @@ const ResponsiWorkspace = ({
           academicPeriod,
           examType: (examType as "Mid Exam" | "Final Exam") || "Mid Exam",
           pic: pic.trim() || "Unassigned",
-          content,
+          ...(!shouldCollaborate && { content }),
           status,
         });
         setStatus(updated.status);
+        setApproval(updated.approvedById);
+        setRevision(updated.collaborationRevision);
         notify("Draft saved successfully.", "success");
         onSaved?.(updated);
       }
@@ -176,7 +248,6 @@ const ResponsiWorkspace = ({
           content,
           status: nextStatus,
         });
-        setActiveId(created.id);
         setStatus(created.status);
         notify(`${reviewAction.label} completed.`, "success");
         onSaved?.(created);
@@ -189,10 +260,12 @@ const ResponsiWorkspace = ({
           academicPeriod,
           examType: (examType as "Mid Exam" | "Final Exam") || "Mid Exam",
           pic: pic.trim() || "Unassigned",
-          content,
+          ...((!shouldCollaborate || nextStatus === "PUBLISHED") && { content }),
           status: nextStatus,
         });
         setStatus(updated.status);
+        setApproval(updated.approvedById);
+        setRevision(updated.collaborationRevision);
         notify(`${reviewAction.label} completed.`);
         onSaved?.(updated);
       }
@@ -245,14 +318,14 @@ const ResponsiWorkspace = ({
             <Button
               size="sm"
               variant="secondary"
-              disabled={isPending}
+              disabled={isPending || !course || !canSave}
               onClick={saveDraft}
             >
               <Save />
               {isPending ? "Saving..." : "Save draft"}
             </Button>
             {reviewAction && (
-              <Button size="sm" disabled={isPending} onClick={moveStatus}>
+              <Button size="sm" disabled={isPending || !course} onClick={moveStatus}>
                 <Send />
                 {reviewAction.label}
               </Button>
@@ -279,21 +352,24 @@ const ResponsiWorkspace = ({
                 </h3>
                 <Badge variant="neutral">Markdown</Badge>
               </div>
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Users aria-hidden="true" className="size-3.5" />
-                {pic || "PIC"} is editing
-              </span>
             </div>
-            <label className="sr-only" htmlFor="responsi-content">
-              Summary content
-            </label>
-            <MarkdownTextarea
-              id="responsi-content"
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              spellCheck
-              className="min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 text-sm leading-6 focus-visible:ring-0"
-            />
+            {shouldCollaborate && (
+              <p role="status" className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
+                {liveStatus}
+              </p>
+            )}
+            {(!shouldCollaborate || liveProvider) && (
+              <Suspense fallback={<p role="status" className="p-4">Loading editor...</p>}>
+                <ResponsiEditor
+                  key={room ?? "local"}
+                  value={content}
+                  onChange={setContent}
+                  readOnly={!canSave}
+                  provider={liveProvider}
+                  collaboratorName={me?.name}
+                />
+              </Suspense>
+            )}
           </section>
 
           <aside className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto">
@@ -455,7 +531,22 @@ const ResponsiWorkspace = ({
                 Review is required before the first publish. Only users with
                 publish permission can make it public.
               </p>
-              {reviewAction ? (
+              {status === "UNDER_REVIEW" && !approval &&
+              hasPermission("review_education_summary") ? (
+                <ConfirmAction
+                  label="Approve summary"
+                  description="Approve the saved version for publication. Save any changes before approving."
+                  onConfirm={async () => {
+                    const updated = await approveResponsiMutation.mutateAsync(activeId);
+                    setApproval(updated.approvedById);
+                  }}
+                  successMessage="Summary approved."
+                >
+                  <Button className="mt-3 w-full" size="sm" disabled={isPending}>
+                    Approve summary
+                  </Button>
+                </ConfirmAction>
+              ) : reviewAction ? (
                 <Button
                   className="mt-3 w-full"
                   size="sm"
@@ -471,13 +562,52 @@ const ResponsiWorkspace = ({
                   No review action for this status.
                 </p>
               )}
+              {!isDraftId && me?.permissions.includes("manage_education") && (
+                <Button
+                  className="mt-2 w-full"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => setEditorsOpen(true)}
+                >
+                  Assign editors
+                </Button>
+              )}
+              {!isDraftId && status !== "ARCHIVED" &&
+              hasPermission("archive_education_summary") && (
+                <ConfirmAction
+                  label="Archive summary"
+                  description="This removes the summary from the published list."
+                  onConfirm={async () => {
+                    const updated = await updateResponsiMutation.mutateAsync({
+                      id: activeId,
+                      status: "ARCHIVED",
+                    });
+                    setStatus(updated.status);
+                    setApproval(updated.approvedById);
+                    onSaved?.(updated);
+                  }}
+                >
+                  <Button className="mt-2 w-full" variant="outline" size="sm" disabled={isPending}>
+                    Archive summary
+                  </Button>
+                </ConfirmAction>
+              )}
             </section>
           </aside>
         </div>
       </Container>
 
+      {editorsOpen && (
+        <ResponsiEditors
+          id={activeId}
+          editors={editors ?? []}
+          onClose={() => setEditorsOpen(false)}
+        />
+      )}
+
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-md">
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
           <SheetHeader>
             <SheetTitle>Version history</SheetTitle>
             <SheetDescription>
@@ -512,12 +642,49 @@ const ResponsiWorkspace = ({
                         ? `Published by ${item.author}`
                         : "Snapshot created on publish"}
                     </p>
+                    {item.reviewerName && (
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        Reviewed by {item.reviewerName}
+                      </p>
+                    )}
+                    {Boolean(item.editorNames?.length) && (
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        Editors {item.editorNames?.join(", ")}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {new Date(item.createdAt).toLocaleString("en-GB", {
                         timeZone: "Asia/Jakarta",
                       })}{" "}
                       WIB
                     </p>
+                    {canEdit && <ConfirmAction
+                      label={`Restore ${item.version}`}
+                      description="This replaces the current document content, including unsaved edits, and sends the summary back to review."
+                      successMessage="Version restored and sent to review."
+                      onConfirm={async () => {
+                        const restored = await restoreVersionMutation.mutateAsync({
+                          id: activeId,
+                          versionId: item.id,
+                        });
+                        setContent(restored.content);
+                        setStatus(restored.status);
+                        setApproval(restored.approvedById);
+                        setRevision(restored.collaborationRevision);
+                        onSaved?.(restored);
+                      }}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        disabled={isPending}
+                        aria-label={`Restore ${item.version}`}
+                      >
+                        Restore
+                      </Button>
+                    </ConfirmAction>}
                   </li>
                 ))}
               </ol>
@@ -570,9 +737,9 @@ const ResponsiWorkspace = ({
               </div>
             </dl>
 
-            <ResourceMarkdown className="mt-5 text-sm leading-6 text-foreground">
-              {content}
-            </ResourceMarkdown>
+            <Suspense fallback={<p role="status" className="p-4">Loading preview...</p>}>
+              <ResponsiEditor value={content} readOnly />
+            </Suspense>
           </article>
         </SheetContent>
       </Sheet>
