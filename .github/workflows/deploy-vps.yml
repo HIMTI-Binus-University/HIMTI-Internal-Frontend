@@ -86,6 +86,7 @@ jobs:
             echo "service=internal-frontend-prod" >> "$GITHUB_OUTPUT"
             echo "profile=prod" >> "$GITHUB_OUTPUT"
             echo "api_base_url=https://api.himtibinus.or.id" >> "$GITHUB_OUTPUT"
+            echo "education_collaboration_url=wss://api.himtibinus.or.id/api/internal/education/collaboration" >> "$GITHUB_OUTPUT"
             echo "admin_app_url=https://admin.himtibinus.or.id" >> "$GITHUB_OUTPUT"
             echo "link_app_url=https://link.himtibinus.or.id" >> "$GITHUB_OUTPUT"
             echo "registration_app_url=https://registration.himtibinus.or.id" >> "$GITHUB_OUTPUT"
@@ -95,6 +96,7 @@ jobs:
             echo "service=internal-frontend-dev" >> "$GITHUB_OUTPUT"
             echo "profile=dev" >> "$GITHUB_OUTPUT"
             echo "api_base_url=https://dev-api.himtibinus.or.id" >> "$GITHUB_OUTPUT"
+            echo "education_collaboration_url=wss://dev-api.himtibinus.or.id/api/internal/education/collaboration" >> "$GITHUB_OUTPUT"
             echo "admin_app_url=https://dev-admin.himtibinus.or.id" >> "$GITHUB_OUTPUT"
             echo "link_app_url=https://dev-link.himtibinus.or.id" >> "$GITHUB_OUTPUT"
             echo "registration_app_url=https://dev-registration.himtibinus.or.id" >> "$GITHUB_OUTPUT"
@@ -106,6 +108,7 @@ jobs:
           echo "Image:  ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.image_tag }}"
           echo "Service: ${{ steps.vars.outputs.service }}"
           echo "API: ${{ steps.vars.outputs.api_base_url }}"
+          echo "Education collaboration: ${{ steps.vars.outputs.education_collaboration_url }}"
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -140,6 +143,7 @@ jobs:
           tags: ${{ steps.tags.outputs.tags }}
           build-args: |
             VITE_API_BASE_URL=${{ steps.vars.outputs.api_base_url }}
+            VITE_EDUCATION_COLLABORATION_URL=${{ steps.vars.outputs.education_collaboration_url }}
             VITE_ADMIN_APP_URL=${{ steps.vars.outputs.admin_app_url }}
             VITE_LINK_APP_URL=${{ steps.vars.outputs.link_app_url }}
             VITE_OFOG_URL=https://ofog.himtibinus.or.id
