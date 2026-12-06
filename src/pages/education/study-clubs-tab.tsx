@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -68,6 +69,7 @@ export default function StudyClubsTab() {
     data: response,
     isLoading: sessionsLoading,
     isError: sessionsError,
+    error: sessionsLoadError,
     refetch: refetchSessions,
   } = useGetStudyClubs({
     search: search.trim() || undefined,
@@ -144,6 +146,16 @@ export default function StudyClubsTab() {
   };
   const loading = coursesLoading || sessionsLoading;
   const isError = coursesError || sessionsError;
+
+  if (isAxiosError(sessionsLoadError) && sessionsLoadError.response?.status === 403) {
+    return (
+      <Container className="p-4 sm:p-5">
+        <p role="alert" className="text-sm text-muted-foreground">
+          You don’t have permission to access Education schedules.
+        </p>
+      </Container>
+    );
+  }
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
