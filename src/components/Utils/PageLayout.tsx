@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Menu } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -8,6 +8,18 @@ import { publicRoutes } from "@/config/routes";
 import { gsap, useGSAP } from "@/lib/motion";
 
 import Sidebar from "./Sidebar";
+import "./sidebar.css";
+
+const sidebarPreference = "himti-internal.sidebar-collapsed";
+const desktopQuery = "(min-width: 1024px)";
+
+const readSidebarPreference = () => {
+  try {
+    return window.localStorage.getItem(sidebarPreference) === "true";
+  } catch {
+    return false;
+  }
+};
 
 interface PageLayoutProps {
   icon: LucideIcon;
@@ -29,6 +41,11 @@ const PageLayout = ({
   fullHeight = false,
 }: PageLayoutProps) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
+  const [isDesktop, setIsDesktop] = useState(
+    () => window.matchMedia(desktopQuery).matches,
+  );
+  const sidebarId = useId();
   const location = useLocation();
   const navigate = useNavigate();
   const breadcrumbs =
@@ -38,6 +55,33 @@ const PageLayout = ({
   const layoutRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia(desktopQuery);
+    const handleChange = () => {
+      setIsDesktop(media.matches);
+      if (media.matches) setSidebarOpen(false);
+    };
+    handleChange();
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, []);
+
+  const toggleSidebar = () => {
+    const collapsed = !sidebarCollapsed;
+    setSidebarCollapsed(collapsed);
+    try {
+      window.localStorage.setItem(sidebarPreference, String(collapsed));
+    } catch {
+      // The toggle still works when storage is unavailable.
+    }
+  };
+
+  const closeSidebar = () => {
+    setSidebarOpen(false);
+    if (sidebarOpen && !isDesktop) mobileToggleRef.current?.focus();
+  };
 
   useGSAP(
     () => {
@@ -69,13 +113,21 @@ const PageLayout = ({
   return (
     <div
       ref={layoutRef}
-      className={`flex w-full min-w-0 max-w-full overflow-x-clip bg-background lg:pl-[272px] ${
+      data-sidebar-collapsed={sidebarCollapsed}
+      className={`dashboard-layout flex w-full min-w-0 max-w-full overflow-x-clip bg-background ${
         fullHeight
           ? "min-h-screen lg:h-[100dvh] lg:overflow-hidden"
           : "min-h-screen"
       }`}
     >
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar
+        id={sidebarId}
+        isOpen={sidebarOpen}
+        isCollapsed={sidebarCollapsed}
+        isDesktop={isDesktop}
+        onClose={closeSidebar}
+        onToggle={toggleSidebar}
+      />
 
       <main
         className={`w-full min-w-0 max-w-full flex-1 px-4 py-4 font-sans sm:p-6 ${
@@ -98,8 +150,11 @@ const PageLayout = ({
             </button>
 
             <button
+              ref={mobileToggleRef}
               type="button"
               aria-label="Open navigation"
+              aria-controls={sidebarId}
+              aria-expanded={sidebarOpen}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
               onClick={() => setSidebarOpen(true)}
             >
