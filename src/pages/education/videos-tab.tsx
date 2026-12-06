@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { ChevronDown, CirclePlay, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -150,6 +151,16 @@ const VideosTab = () => {
       notify(backendMessage(cause, "Could not change video status. Please try again."), "error");
     }
   };
+
+  if (isAxiosError(videos.error) && videos.error.response?.status === 403) {
+    return (
+      <Container className="p-4 sm:p-5">
+        <p role="alert" className="text-sm text-muted-foreground">
+          You don’t have permission to access Education videos.
+        </p>
+      </Container>
+    );
+  }
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
