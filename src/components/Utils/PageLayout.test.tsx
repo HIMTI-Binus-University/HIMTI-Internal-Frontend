@@ -26,8 +26,22 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("./Sidebar", () => ({
-  default: ({ isOpen }: { isOpen: boolean }) => (
-    <div data-testid="sidebar" data-open={String(isOpen)} />
+  default: ({
+    id,
+    isOpen,
+    isCollapsed,
+    onToggle,
+  }: {
+    id: string;
+    isOpen: boolean;
+    isCollapsed: boolean;
+    onToggle: () => void;
+  }) => (
+    <aside id={id} data-testid="sidebar" data-open={String(isOpen)}>
+      <button type="button" aria-expanded={!isCollapsed} onClick={onToggle}>
+        {isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+      </button>
+    </aside>
   ),
 }));
 
@@ -43,6 +57,7 @@ const renderLayout = (path: string, title = "Events", backTo?: string) =>
 describe("PageLayout", () => {
   beforeEach(() => {
     navigateMock.mockClear();
+    window.localStorage.removeItem("himti-internal.sidebar-collapsed");
   });
 
   afterEach(() => {
@@ -104,12 +119,49 @@ describe("PageLayout", () => {
     expect(page).toHaveClass(
       "max-w-full",
       "overflow-x-clip",
-      "lg:pl-[272px]",
+      "dashboard-layout",
     );
     expect(main).toHaveClass("w-full", "min-w-0", "max-w-full", "px-4");
     expect(screen.getByText("Page content").parentElement).toHaveClass(
       "min-w-0",
       "max-w-full",
+    );
+  });
+
+  it("restores the desktop preference when a different page layout mounts", () => {
+    const { unmount } = renderLayout("/events");
+    const collapse = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(collapse);
+    unmount();
+
+    const { container } = renderLayout("/rbac/users", "Users");
+    expect(container.firstElementChild).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "true",
+    );
+    const expand = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(expand);
+    expect(container.firstElementChild).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "false",
+    );
+  });
+
+  it("opens the mobile drawer independently of the desktop preference", () => {
+    window.localStorage.setItem("himti-internal.sidebar-collapsed", "true");
+    const { container } = renderLayout("/events");
+    const trigger = screen.getByRole("button", { name: "Open navigation" });
+    const sidebar = screen.getByTestId("sidebar");
+    expect(trigger).toHaveAttribute("aria-controls", sidebar.id);
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(sidebar).toHaveAttribute("data-open", "true");
+    expect(container.firstElementChild).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "true",
     );
   });
 });
