@@ -21,12 +21,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { CourseGroup } from "@/types/education";
 import { EducationTable, EducationTableAction } from "./education-table";
 
@@ -80,7 +80,7 @@ const CourseGroupsTab = () => {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseGroup | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -112,7 +112,7 @@ const CourseGroupsTab = () => {
     setCode("");
     setSemester("");
     setDescription("");
-    setSheetOpen(true);
+    setDialogOpen(true);
   };
 
   const openEditCourse = (course: CourseGroup) => {
@@ -121,7 +121,7 @@ const CourseGroupsTab = () => {
     setCode(course.code ?? "");
     setSemester(course.semester?.toString() ?? "");
     setDescription(course.description ?? "");
-    setSheetOpen(true);
+    setDialogOpen(true);
   };
 
   const saveCourse = async (event: FormEvent<HTMLFormElement>) => {
@@ -158,7 +158,7 @@ const CourseGroupsTab = () => {
       }
 
       setSearch("");
-      setSheetOpen(false);
+      setDialogOpen(false);
     } catch (cause) {
       notify(
         backendMessage(cause, "Could not save course. Please try again."),
@@ -440,20 +440,20 @@ const CourseGroupsTab = () => {
         </section>
       </div>
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
               {editingCourse ? "Edit course" : "Add course"}
-            </SheetTitle>
-            <SheetDescription>
+            </DialogTitle>
+            <DialogDescription>
               {editingCourse
                 ? "Update the course name, syllabus code, or brief summary."
                 : "Add a course group to organize summaries, schedules, and videos."}
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
-          <form onSubmit={saveCourse} className="mt-5 space-y-4">
+          <form onSubmit={saveCourse} className="space-y-4">
             <div>
               <Label htmlFor="course-name" className="mb-1.5">
                 Course name
@@ -514,7 +514,7 @@ const CourseGroupsTab = () => {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setSheetOpen(false)}
+                onClick={() => setDialogOpen(false)}
               >
                 Cancel
               </Button>
@@ -527,8 +527,8 @@ const CourseGroupsTab = () => {
               </Button>
             </div>
           </form>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </Container>
   );
 };

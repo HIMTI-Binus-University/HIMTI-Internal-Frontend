@@ -40,6 +40,16 @@ import {
 import "katex/dist/katex.min.css";
 import "./responsi-editor.css";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -551,28 +561,23 @@ export default function ResponsiEditor({
           </p>
         )}
         {pendingImport && (
-          <div
-            role="alertdialog"
-            aria-label="Replace content"
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3"
-          >
-            <p className="text-sm text-foreground">
-              Replace the current content with{" "}
-              <span className="font-semibold">{pendingImport.name}</span>?
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setPendingImport(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="button" onClick={() => applyImport(pendingImport.markdown)}>
-                Replace
-              </Button>
-            </div>
-          </div>
+          <AlertDialog open onOpenChange={(open) => !open && setPendingImport(null)}>
+            <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Replace content</AlertDialogTitle>
+                <AlertDialogDescription className="break-all">
+                  Replace the current content with{" "}
+                  <span className="font-semibold">{pendingImport.name}</span>?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => applyImport(pendingImport.markdown)}>
+                  Replace
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
         {insert && (
           <form

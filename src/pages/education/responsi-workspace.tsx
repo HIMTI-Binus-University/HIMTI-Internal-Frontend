@@ -35,12 +35,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type {
   ResponsiEditorCandidate,
   ResponsiStatus,
@@ -639,17 +639,17 @@ const ResponsiWorkspace = ({
         />
       )}
 
-      <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle>Version history</SheetTitle>
-            <SheetDescription>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Version history</DialogTitle>
+            <DialogDescription>
               Internal snapshots for review and recovery. Not shown on the
               public site.
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="mt-5 space-y-3">
+          <div className="space-y-3">
             {isLoadingVersions ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
                 Loading versions...
@@ -728,23 +728,22 @@ const ResponsiWorkspace = ({
               </p>
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
-      <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto sm:max-w-2xl"
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent
+          className="max-h-[90dvh] max-w-3xl overflow-y-auto"
         >
-          <SheetHeader>
-            <SheetTitle>Summary preview</SheetTitle>
-            <SheetDescription>
+          <DialogHeader>
+            <DialogTitle>Summary preview</DialogTitle>
+            <DialogDescription>
               How the summary reads once it is published. Preview reflects
               unsaved edits in this workspace.
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
-          <article className="mt-5 rounded-xl border border-border p-5">
+          <article className="min-w-0 rounded-xl border border-border p-3 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-xl font-semibold leading-7 text-foreground">
@@ -774,8 +773,8 @@ const ResponsiWorkspace = ({
               <ResponsiEditor value={content} readOnly />
             </Suspense>
           </article>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

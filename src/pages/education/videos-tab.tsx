@@ -17,12 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { EducationVideo, EducationVideoStatus } from "@/types/education";
 import { getYouTubeVideoId } from "./youtube";
 import { EducationTable, EducationTableAction } from "./education-table";
@@ -68,7 +68,7 @@ const VideosTab = () => {
   const courseId = params.get("courseId") ?? "";
   const [status, setStatus] = useState<"" | EducationVideoStatus>("");
   const [page, setPage] = useState(1);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<EducationVideo | null>(null);
   const [title, setTitle] = useState("");
   const [sessionId, setSessionId] = useState("");
@@ -82,7 +82,7 @@ const VideosTab = () => {
     limit: PAGE_SIZE,
   });
   const courses = useGetCourseGroups();
-  const sessions = useGetEducationSessions(sheetOpen);
+  const sessions = useGetEducationSessions(dialogOpen);
   const createVideo = useCreateEducationVideo();
   const updateVideo = useUpdateEducationVideo();
   const deleteVideo = useDeleteEducationVideo();
@@ -110,7 +110,7 @@ const VideosTab = () => {
     setSessionId(video?.sessionId ?? "");
     setYoutubeUrl(video?.youtubeUrl ?? "");
     setFormError("");
-    setSheetOpen(true);
+    setDialogOpen(true);
   };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -129,7 +129,7 @@ const VideosTab = () => {
       if (editing) await updateVideo.mutateAsync({ id: editing.id, ...payload });
       else await createVideo.mutateAsync(payload);
       notify(editing ? "Video updated." : "Video added as a draft.", "success");
-      setSheetOpen(false);
+      setDialogOpen(false);
     } catch (cause) {
       setFormError(backendMessage(cause, "Could not save this video. Please try again."));
     }
@@ -232,15 +232,15 @@ const VideosTab = () => {
         <div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button><Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Next</Button></div>
       </nav>}
 
-      <Sheet open={sheetOpen} onOpenChange={(open) => { if (!isSaving) setSheetOpen(open); }}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-xl" onCloseAutoFocus={(event) => {
+      <Dialog open={dialogOpen} onOpenChange={(open) => { if (!isSaving) setDialogOpen(open); }}>
+        <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto" onCloseAutoFocus={(event) => {
           if (editorTrigger.current?.isConnected) {
             event.preventDefault();
             editorTrigger.current.focus();
           }
         }}>
-          <SheetHeader><SheetTitle>{editing ? "Edit video" : "Add video"}</SheetTitle><SheetDescription>Connect a YouTube recording to an Education session. New videos start as drafts.</SheetDescription></SheetHeader>
-          <form onSubmit={(event) => void save(event)} className="mt-6 space-y-5">
+          <DialogHeader><DialogTitle>{editing ? "Edit video" : "Add video"}</DialogTitle><DialogDescription>Connect a YouTube recording to an Education session. New videos start as drafts.</DialogDescription></DialogHeader>
+          <form onSubmit={(event) => void save(event)} className="space-y-5">
             <div className="space-y-2"><Label htmlFor="video-title">Title</Label><Input id="video-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} required /></div>
             <div className="space-y-2"><Label htmlFor="video-session">Session</Label>
               <VideoSelect id="video-session" value={sessionId} onChange={(event) => setSessionId(event.target.value)} required disabled={sessions.isLoading || sessions.isError}>
@@ -256,10 +256,10 @@ const VideosTab = () => {
             {youtubeUrl.trim() && !videoId && <p className="text-sm text-destructive" role="alert">Enter a valid YouTube video URL.</p>}
             {videoId && <div className="space-y-2"><p className="text-sm font-medium text-foreground">Preview</p><iframe title="YouTube video preview" src={`https://www.youtube-nocookie.com/embed/${videoId}`} className="aspect-video w-full rounded-lg border border-border" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>}
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
-            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={isSaving} onClick={() => setSheetOpen(false)}>Cancel</Button><Button type="submit" disabled={isSaving || sessions.isLoading || sessions.isError || !sessions.data?.length}>{isSaving ? "Saving..." : editing ? "Save changes" : "Add draft"}</Button></div>
+            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={isSaving} onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" disabled={isSaving || sessions.isLoading || sessions.isError || !sessions.data?.length}>{isSaving ? "Saving..." : editing ? "Save changes" : "Add draft"}</Button></div>
           </form>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </Container>
   );
 };

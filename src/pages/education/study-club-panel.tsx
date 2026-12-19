@@ -12,12 +12,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import type { CourseGroup } from "@/types/education";
 import { backendMessage } from "@/components/notification";
@@ -192,14 +192,14 @@ export default function StudyClubPanel({
   };
 
   return (
-    <Sheet
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
     >
-      <SheetContent
-        className={`flex w-full flex-col gap-0 bg-card p-0 sm:max-w-[520px] [&>button]:right-3 [&>button]:top-3 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center ${saving ? "[&>button]:pointer-events-none [&>button]:opacity-50" : ""}`}
+      <DialogContent
+        className={`flex max-h-[90dvh] max-w-xl flex-col gap-0 p-0 [&>button]:right-3 [&>button]:top-3 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center ${saving ? "[&>button]:pointer-events-none [&>button]:opacity-50" : ""}`}
         onEscapeKeyDown={(event) => {
           if (saving) event.preventDefault();
         }}
@@ -207,20 +207,20 @@ export default function StudyClubPanel({
           if (saving) event.preventDefault();
         }}
       >
-        <SheetHeader className="shrink-0 border-b border-border px-6 py-5 pr-16 text-left">
-          <SheetTitle className="text-xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-5">
+          <DialogTitle className="text-xl">
             {preview
               ? "Session details"
               : session
                 ? "Edit session"
                 : "Create session"}
-          </SheetTitle>
-          <SheetDescription className="leading-6">
+          </DialogTitle>
+          <DialogDescription className="leading-6">
             {preview
               ? "Session details. All times are in WIB (UTC+7)."
               : "Schedule a Study Club or Responsi session. All times are in WIB (UTC+7)."}
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
         {preview && session ? (
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
             <div>
@@ -597,7 +597,7 @@ export default function StudyClubPanel({
           </form>
         )}
         <div ref={setPanelContainer} />
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

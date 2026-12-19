@@ -1,5 +1,5 @@
 ﻿import { useGetUsers } from "@/api/rbac/queries";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useAssignResponsiEditors,
   useGetResponsiEditorCandidates,
@@ -8,12 +8,12 @@ import { backendMessage, useNotification } from "@/components/notification";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { ResponsiEditorCandidate } from "@/types/education";
 
 export default function ResponsiEditors({
@@ -27,6 +27,7 @@ export default function ResponsiEditors({
   editors: ResponsiEditorCandidate[];
   onClose: () => void;
 }) {
+  const searchInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState(editors);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
@@ -62,12 +63,18 @@ export default function ResponsiEditors({
   };
 
   return (
-    <Sheet open onOpenChange={(open) => !open && !assign.isPending && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Assign editors</SheetTitle>
-          <SheetDescription>Choose who can edit this summary.</SheetDescription>
-        </SheetHeader>
+    <Dialog open onOpenChange={(open) => !open && !assign.isPending && onClose()}>
+      <DialogContent
+        className="block max-h-[90dvh] overflow-y-auto"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          searchInput.current?.focus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Assign editors</DialogTitle>
+          <DialogDescription>Choose who can edit this summary.</DialogDescription>
+        </DialogHeader>
         <ul className="mt-4 space-y-2" aria-label="Assigned editors">
           {selected.map((person) => (
             <li key={person.id} className="flex items-center justify-between gap-2 py-2 text-sm">
@@ -91,6 +98,7 @@ export default function ResponsiEditors({
           {canSearchUsers ? "Search by name or email" : "Search by name"}
         </label>
         <Input
+          ref={searchInput}
           id="editor-search"
           className="mt-2"
           placeholder={canSearchUsers ? "Name or email" : "Enter at least two characters"}
@@ -121,10 +129,10 @@ export default function ResponsiEditors({
           ))}
         </ul>
         {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
-        <Button className="mt-5" disabled={assign.isPending} onClick={save}>
+        <Button className="mt-5 flex w-full sm:ml-auto sm:w-auto" disabled={assign.isPending} onClick={save}>
           {assign.isPending ? "Saving..." : "Save assignments"}
         </Button>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
