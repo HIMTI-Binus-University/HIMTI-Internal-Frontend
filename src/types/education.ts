@@ -52,6 +52,43 @@ export interface EducationAnnouncement {
   active: boolean;
 }
 
+export type EducationRoleName = "Responsi Editor" | "Responsi Publisher";
+
+export interface EducationRoleDefinition {
+  id: string;
+  roleName: EducationRoleName;
+  status: string;
+  permissions: string[];
+}
+
+export interface EducationRoleUser {
+  id: string;
+  name: string;
+  email?: string;
+  nim?: string | null;
+  roles: EducationRoleName[];
+}
+
+export interface EducationRolesQueryParams {
+  search?: string;
+  role?: EducationRoleName;
+  page?: number;
+  limit?: number;
+}
+
+export interface EducationRolesListResponse {
+  roles: EducationRoleDefinition[];
+  data: EducationRoleUser[];
+  pagination: ResponsiPagination;
+}
+
+export interface EducationRoleMutationResponse {
+  data: {
+    userId: string;
+    roles: EducationRoleName[];
+  };
+}
+
 export interface EducationSession {
   id: string;
   title: string;

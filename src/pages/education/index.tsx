@@ -8,6 +8,7 @@ import { Container, PageLayout } from "@/components/Utils";
 import type { EducationTabId } from "@/types/education";
 import CourseGroupsTab from "./course-groups-tab";
 import { EducationAnnouncementButton } from "./announcement-modal";
+import { EducationRolesButton } from "./roles-modal";
 import ResponsiTab from "./responsi-tab";
 import VideosTab from "./videos-tab";
 import StudyClubsTab from "./study-clubs-tab";
@@ -135,7 +136,10 @@ const EducationPage = () => {
               Manage summaries, schedules, videos, and course groups.
             </p>
           </div>
-          <EducationAnnouncementButton />
+          <div className="flex flex-wrap items-center gap-2">
+            <EducationRolesButton />
+            <EducationAnnouncementButton />
+          </div>
         </section>
 
         <div className="lg:hidden">

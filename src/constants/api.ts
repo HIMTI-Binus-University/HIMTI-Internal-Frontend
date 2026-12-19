@@ -84,6 +84,7 @@ export const Api = {
   educationVideos: "/api/internal/education/videos",
   studyClubs: "/api/internal/education/study-clubs",
   educationAnnouncement: "/api/internal/education/announcement",
+  educationRoles: "/api/internal/education/roles",
 
   // Election administration endpoints
   elections: "/api/internal/elections",

@@ -23,10 +23,15 @@ import type {
   EducationVideoStatus,
   EducationSession,
   EducationAnnouncement,
+  EducationRoleMutationResponse,
+  EducationRoleName,
+  EducationRolesListResponse,
+  EducationRolesQueryParams,
 } from "@/types/education";
 
 export const educationKeys = {
   announcement: ["education", "announcement"] as const,
+  roles: ["education", "roles"] as const,
   courseGroups: ["education", "course-groups"] as const,
   videos: ["education", "videos"] as const,
   sessions: ["education", "study-clubs", "video-options"] as const,
@@ -61,6 +66,65 @@ export const useUpdateEducationAnnouncement = () => {
         .then((response) => response.data.data),
     onSuccess: (data) => {
       queryClient.setQueryData(educationKeys.announcement, data);
+    },
+  });
+};
+
+export const useGetEducationRoles = (
+  params?: EducationRolesQueryParams,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: [...educationKeys.roles, params],
+    enabled,
+    queryFn: () =>
+      apiClient
+        .get<EducationRolesListResponse>(Api.educationRoles, { params })
+        .then((response) => response.data),
+  });
+
+export const useGrantEducationRole = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      userId,
+      roleName,
+    }: {
+      userId: string;
+      roleName: EducationRoleName;
+    }) =>
+      apiClient
+        .post<EducationRoleMutationResponse>(
+          `${Api.educationRoles}/${encodeURIComponent(userId)}/grant`,
+          { roleName },
+        )
+        .then((response) => response.data.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: educationKeys.roles });
+    },
+  });
+};
+
+export const useRevokeEducationRole = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      userId,
+      roleName,
+    }: {
+      userId: string;
+      roleName: EducationRoleName;
+    }) =>
+      apiClient
+        .delete<EducationRoleMutationResponse>(
+          `${Api.educationRoles}/${encodeURIComponent(userId)}/revoke`,
+          { data: { roleName } },
+        )
+        .then((response) => response.data.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: educationKeys.roles });
     },
   });
 };
