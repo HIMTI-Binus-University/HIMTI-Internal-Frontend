@@ -51,7 +51,7 @@ export default function SummaryEditorPage() {
       fullHeight
     >
       {loading ? (
-        <Container><p role="status" className="p-6">Loading summary editor...</p></Container>
+        <Container><p role="status" className="p-10 text-center text-sm text-muted-foreground">Loading summary editor...</p></Container>
       ) : summary ? (
         <ResponsiWorkspace
           key={summary.id}
@@ -73,8 +73,8 @@ export default function SummaryEditorPage() {
           }}
         />
       ) : (
-        <Container className="space-y-4 p-6">
-          <p role="alert">{notFound ? "Summary not found." : "Could not load the summary."}</p>
+        <Container className="flex flex-wrap items-center justify-center gap-3 p-8">
+          <p role="alert" className="w-full text-center text-sm text-destructive">{notFound ? "Summary not found." : "Could not load the summary."}</p>
           {!notFound && (
             <Button variant="outline" onClick={() => void detail.refetch()}>Retry</Button>
           )}

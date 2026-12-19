@@ -7,7 +7,7 @@ import Image from "@tiptap/extension-image";
 import Mathematics from "@tiptap/extension-mathematics";
 import { TableKit } from "@tiptap/extension-table";
 import { Markdown } from "@tiptap/markdown";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type NodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import cpp from "highlight.js/lib/languages/cpp";
 import javascript from "highlight.js/lib/languages/javascript";
@@ -78,6 +78,53 @@ function imageWidth(title: unknown) {
   return match ? Number(match[1]) : undefined;
 }
 
+function ResizableImage({ node, selected, updateAttributes, editor, getPos }: NodeViewProps) {
+  const [preview, setPreview] = useState<number>();
+  const width = preview ?? imageWidth(node.attrs.title);
+  return (
+    <NodeViewWrapper className="responsi-image" contentEditable={false}>
+      <div style={{ width: width ? `${width}%` : "fit-content" }} data-selected={selected}>
+        <img
+          alt={node.attrs.alt ?? ""}
+          src={publicHttpsUrl(node.attrs.src)}
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onMouseDown={(event) => {
+            const pos = getPos();
+            if (typeof pos !== "number") return;
+            event.preventDefault();
+            editor.commands.setNodeSelection(pos);
+          }}
+        />
+        {selected && ["top", "bottom"].map((edge) => (
+          <span
+            key={edge}
+            aria-hidden="true"
+            className={`resize-handle ${edge}`}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const handle = event.currentTarget;
+              if (!handle.hasPointerCapture(event.pointerId)) return;
+              const bounds = handle.closest(".responsi-image")!.getBoundingClientRect();
+              if (!bounds.width) return;
+              const percent = Math.round(100 * (event.clientX - bounds.left) / bounds.width);
+              setPreview(Math.max(10, Math.min(100, percent)));
+            }}
+            onPointerCancel={() => setPreview(undefined)}
+            onPointerUp={() => {
+              if (preview) updateAttributes({ width: `${preview}%`, title: `width=${preview}%` });
+              setPreview(undefined);
+            }}
+          />
+        ))}
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
 const editorExtensions = [
   CodeBlockLowlight.configure({
     lowlight: createLowlight({ cpp, javascript, python, sql }),
@@ -87,6 +134,9 @@ const editorExtensions = [
   }),
   TableKit,
   Image.extend({
+    addNodeView() {
+      return this.editor.options.editable ? ReactNodeViewRenderer(ResizableImage) : null;
+    },
     parseMarkdown(token, helpers) {
       const width = imageWidth(token.title);
       return helpers.createNode("image", {
@@ -276,7 +326,7 @@ export default function ResponsiEditor({
   ) => (
     <IconButton
       label={label}
-      className="size-11 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+      className="size-11 lg:size-9 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
       aria-pressed={pressed ?? false}
       onClick={run}
     >
@@ -294,7 +344,7 @@ export default function ResponsiEditor({
       <DropdownMenuTrigger asChild>
         <IconButton
           label={label}
-          className="h-11 min-w-11 gap-0.5 px-1.5 aria-expanded:bg-accent [&>svg:last-child]:size-3"
+          className="h-11 min-w-11 lg:h-9 lg:min-w-9 gap-0.5 px-1.5 aria-expanded:bg-accent [&>svg:last-child]:size-3"
         >
           <Icon aria-hidden="true" />
           <ChevronDown aria-hidden="true" />
@@ -386,12 +436,12 @@ export default function ResponsiEditor({
       <div
         role="group"
         aria-label="Formatting"
-        className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border px-3 py-2"
+        className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border bg-muted/40 px-2 py-1.5"
       >
         <div className="flex items-center border-r border-border pr-1">
           <IconButton
             label="Undo"
-            className="size-11"
+            className="size-11 lg:size-9"
             disabled={!active?.canUndo}
             onClick={() => editor.chain().focus().undo().run()}
           >
@@ -399,7 +449,7 @@ export default function ResponsiEditor({
           </IconButton>
           <IconButton
             label="Redo"
-            className="size-11"
+            className="size-11 lg:size-9"
             disabled={!active?.canRedo}
             onClick={() => editor.chain().focus().redo().run()}
           >
@@ -480,7 +530,7 @@ export default function ResponsiEditor({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-11"
+            className="h-11 lg:h-9 border border-border bg-card text-primary"
             onClick={() => importInput.current?.click()}
           >
             <FileUp aria-hidden="true" />
@@ -503,7 +553,7 @@ export default function ResponsiEditor({
               <IconButton
                 key={kind}
                 label={kind}
-                className="size-11 aria-expanded:bg-accent aria-expanded:text-accent-foreground"
+                className="size-11 lg:size-9 aria-expanded:bg-accent aria-expanded:text-accent-foreground"
                 aria-expanded={insert === kind}
                 onClick={() => openInsert(kind)}
               >
@@ -545,7 +595,7 @@ export default function ResponsiEditor({
           <input
             type="range"
             aria-label="Image width"
-            className="min-w-0 max-w-64 flex-1 accent-primary"
+            className="min-w-0 max-w-64 flex-1 cursor-ew-resize accent-primary focus-visible:outline-ring"
             min={10}
             max={100}
             value={active.width}
@@ -588,10 +638,9 @@ export default function ResponsiEditor({
             className="space-y-3 border-b border-border p-4"
           >
             {insert === "Image" && (
-              <p className="text-sm text-muted-foreground">
-                Images are link-only due to VPS storage limits. Paste a direct HTTPS link
-                from a free host like Postimages. Discord image links expire in 2-3 days.
-                Select the inserted image to resize it.
+              <p className="rounded-lg bg-muted px-3 py-2 text-sm leading-5 text-muted-foreground">
+                Use a permanent HTTPS image link. <strong className="text-foreground">Discord image links expire.</strong>
+                {" "}Select the image to drag a corner or adjust its width with the slider.
               </p>
             )}
             <Label htmlFor="responsi-insert-option">

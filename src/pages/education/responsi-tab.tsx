@@ -375,12 +375,12 @@ const ResponsiTab = () => {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
             Summaries
           </h2>
-          <p className="mt-1 text-base text-muted-foreground">
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
             Create, edit, and manage Responsi and Study Club summaries.
           </p>
         </div>
@@ -391,8 +391,8 @@ const ResponsiTab = () => {
         )}
       </div>
 
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 min-[1400px]:grid-cols-[minmax(0,1fr)_140px_144px_208px_164px_128px_40px] [&>*]:min-w-0">
+        <div className="relative col-span-full min-[1400px]:col-span-1">
           <label className="sr-only" htmlFor="responsi-search">
             Search summaries
           </label>
@@ -408,7 +408,7 @@ const ResponsiTab = () => {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Search by title, course, or keyword..."
+            placeholder="Search summaries..."
             className="pl-9"
           />
         </div>
@@ -425,7 +425,7 @@ const ResponsiTab = () => {
         >
           <SelectTrigger
             aria-label="Filter by summary type"
-            className="lg:w-[144px]"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -446,7 +446,7 @@ const ResponsiTab = () => {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label="Filter by course" className="lg:w-[152px]">
+          <SelectTrigger aria-label="Filter by course" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -468,7 +468,7 @@ const ResponsiTab = () => {
         >
           <SelectTrigger
             aria-label="Filter by academic period"
-            className="lg:w-[196px]"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -491,7 +491,7 @@ const ResponsiTab = () => {
         >
           <SelectTrigger
             aria-label="Filter by exam type"
-            className="lg:w-[148px]"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -512,7 +512,7 @@ const ResponsiTab = () => {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label="Filter by status" className="lg:w-[128px]">
+          <SelectTrigger aria-label="Filter by status" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

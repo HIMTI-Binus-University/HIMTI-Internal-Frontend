@@ -1,4 +1,5 @@
-﻿import { useGetUsers } from "@/api/rbac/queries";
+import "./education-dialog.css";
+import { useGetUsers } from "@/api/rbac/queries";
 import { useEffect, useRef, useState } from "react";
 import {
   useAssignResponsiEditors,
@@ -65,73 +66,77 @@ export default function ResponsiEditors({
   return (
     <Dialog open onOpenChange={(open) => !open && !assign.isPending && onClose()}>
       <DialogContent
-        className="block max-h-[90dvh] overflow-y-auto"
+        className="education-dialog max-w-xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           searchInput.current?.focus();
         }}
       >
-        <DialogHeader>
+        <DialogHeader className="education-heading">
           <DialogTitle>Assign editors</DialogTitle>
-          <DialogDescription>Choose who can edit this summary.</DialogDescription>
+          <DialogDescription>Choose active users who can edit this summary.</DialogDescription>
         </DialogHeader>
-        <ul className="mt-4 space-y-2" aria-label="Assigned editors">
-          {selected.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <span className="min-w-0 break-words">
-                {person.name}
-                {person.email && <span className="block text-xs text-muted-foreground">{person.email}</span>}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={assign.isPending}
-                aria-label={`Remove ${person.name}`}
-                onClick={() => setSelected(selected.filter(({ id }) => id !== person.id))}
-              >
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <label className="mt-5 block text-sm font-medium" htmlFor="editor-search">
-          {canSearchUsers ? "Search by name or email" : "Search by name"}
-        </label>
-        <Input
-          ref={searchInput}
-          id="editor-search"
-          className="mt-2"
-          placeholder={canSearchUsers ? "Name or email" : "Enter at least two characters"}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          maxLength={100}
-        />
-        {waiting && <p role="status" className="mt-2 text-sm">Searching...</p>}
-        {candidates.isError && <p role="alert" className="mt-2 text-sm text-destructive">Search failed. Try again.</p>}
-        {!waiting && available?.length === 0 && <p role="status" className="mt-2 text-sm">No more matching users.</p>}
-        <ul className="mt-3 max-h-72 divide-y overflow-y-auto" aria-label="Editor search results">
-          {!waiting && available?.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <span className="min-w-0 break-words">
-                {person.name}
-                {person.email && <span className="block text-xs text-muted-foreground">{person.email}</span>}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={assign.isPending}
-                aria-label={`Add ${person.name}`}
-                onClick={() => setSelected([...selected, person])}
-              >
-                Add
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
-        <Button className="mt-5 flex w-full sm:ml-auto sm:w-auto" disabled={assign.isPending} onClick={save}>
-          {assign.isPending ? "Saving..." : "Save assignments"}
-        </Button>
+        <div className="education-body">
+          <ul className="divide-y rounded-lg border border-border empty:hidden" aria-label="Assigned editors">
+            {selected.map((person) => (
+              <li key={person.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-muted/40">
+                <span className="min-w-0 break-words">
+                  {person.name}
+                  {person.email && <span className="block text-xs text-muted-foreground">{person.email}</span>}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={assign.isPending}
+                  aria-label={`Remove ${person.name}`}
+                  onClick={() => setSelected(selected.filter(({ id }) => id !== person.id))}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <label className="mt-4 block text-sm font-medium" htmlFor="editor-search">
+            {canSearchUsers ? "Search by name or email" : "Search by name"}
+          </label>
+          <Input
+            ref={searchInput}
+            id="editor-search"
+            className="mt-2"
+            placeholder={canSearchUsers ? "Name or email" : "Enter at least two characters"}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            maxLength={100}
+          />
+          {waiting && <p role="status" className="mt-2 text-sm">Searching...</p>}
+          {candidates.isError && <p role="alert" className="mt-2 text-sm text-destructive">Search failed. Try again.</p>}
+          {!waiting && available?.length === 0 && <p role="status" className="mt-2 text-sm">No more matching users.</p>}
+          <ul className="mt-3 divide-y rounded-lg border border-border empty:hidden" aria-label="Editor search results">
+            {!waiting && available?.map((person) => (
+              <li key={person.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-muted/40">
+                <span className="min-w-0 break-words">
+                  {person.name}
+                  {person.email && <span className="block text-xs text-muted-foreground">{person.email}</span>}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={assign.isPending}
+                  aria-label={`Add ${person.name}`}
+                  onClick={() => setSelected([...selected, person])}
+                >
+                  Add
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+          <div className="education-actions mt-5">
+            <Button className="w-full sm:w-auto" disabled={assign.isPending} onClick={save}>
+              {assign.isPending ? "Saving..." : "Save assignments"}
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );

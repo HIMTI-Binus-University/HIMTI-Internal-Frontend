@@ -1,3 +1,4 @@
+import { formatCampus } from "./study-clubs";
 import { useState, type FormEvent } from "react";
 import { ExternalLink, Pencil } from "lucide-react";
 
@@ -108,7 +109,7 @@ export default function StudyClubPanel({
       (hasLegacyLocation ? "legacy" : session ? "Online" : null),
   );
   const venueOptions = [
-    ...[...CAMPUSES, "Online"].map((label) => ({ value: label, label })),
+    ...[...CAMPUSES, "Online"].map((label) => ({ value: label, label: formatCampus(label) ?? label })),
     ...(hasLegacyLocation
       ? [{ value: "legacy", label: "Keep existing location" }]
       : []),
@@ -210,7 +211,7 @@ export default function StudyClubPanel({
       }}
     >
       <DialogContent
-        className={`flex max-h-[90dvh] max-w-xl flex-col gap-0 p-0 [&>button]:right-3 [&>button]:top-3 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center ${saving ? "[&>button]:pointer-events-none [&>button]:opacity-50" : ""}`}
+        className={`flex max-h-[92dvh] max-w-2xl overflow-hidden flex-col gap-0 p-0 [&>button]:right-3 [&>button]:top-3 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center ${saving ? "[&>button]:pointer-events-none [&>button]:opacity-50" : ""}`}
         onEscapeKeyDown={(event) => {
           if (saving) event.preventDefault();
         }}
@@ -218,7 +219,7 @@ export default function StudyClubPanel({
           if (saving) event.preventDefault();
         }}
       >
-        <DialogHeader className="shrink-0 border-b border-border px-6 py-5">
+        <DialogHeader className="shrink-0 border-b border-border py-4 pl-5 pr-14">
           <DialogTitle className="text-xl">
             {preview
               ? "Session details"
@@ -233,7 +234,7 @@ export default function StudyClubPanel({
           </DialogDescription>
         </DialogHeader>
         {preview && session ? (
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
             <div>
               <p className="text-sm font-medium text-primary">{session.type}</p>
               <h3 className="mt-1 break-words text-xl font-semibold">
@@ -256,7 +257,7 @@ export default function StudyClubPanel({
               </dd>
               <dt className="text-muted-foreground">Location</dt>
               <dd className="break-words">
-                {session.location || "Online meeting"}
+                {formatCampus(session.location) || "Online meeting"}
               </dd>
               <dt className="text-muted-foreground">Lecturer / Tutor</dt>
               <dd className="break-words">
@@ -307,7 +308,7 @@ export default function StudyClubPanel({
           </div>
         ) : (
           <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
               <div className="space-y-2">
                 <Label htmlFor="session-title">Session title</Label>
                 <Input
@@ -320,7 +321,7 @@ export default function StudyClubPanel({
                   placeholder="Enter the session title"
                 />
               </div>
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="session-type">Session type</Label>
                   <Select
@@ -387,7 +388,7 @@ export default function StudyClubPanel({
                   defaultValue={session?.description}
                   maxLength={5000}
                   rows={3}
-                  className="flex min-h-28 w-full resize-y rounded-lg border border-input bg-card px-3 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
+                  className="flex min-h-20 w-full resize-y rounded-lg border border-input bg-card px-3 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
                   placeholder="Topics, preparation, or other session details"
                 />
               </div>
@@ -396,7 +397,7 @@ export default function StudyClubPanel({
                 <p className="mb-5 text-xs leading-5 text-muted-foreground">
                   All dates and times use WIB (UTC+7).
                 </p>
-                <div className="grid max-w-sm grid-cols-[minmax(0,1fr)_7rem] gap-x-3 gap-y-5 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)_7rem]">
                   <div className="min-w-0 space-y-2">
                     <Label htmlFor="session-start-date">Start date</Label>
                     <Input
@@ -584,13 +585,13 @@ export default function StudyClubPanel({
                 </div>
               </fieldset>
             </div>
-            <div className="shrink-0 space-y-3 border-t border-border bg-card px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 space-y-3 border-t border-border bg-card px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {error && (
                 <p role="alert" className="text-sm leading-6 text-destructive">
                   {error}
                 </p>
               )}
-              <div className="flex justify-end gap-3">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"

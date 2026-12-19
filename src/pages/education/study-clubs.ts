@@ -33,3 +33,8 @@ export const formatSessionTime = (value: string) =>
 
 export const toWibInput = (value: string) =>
   new Date(Date.parse(value) + 7 * 60 * 60 * 1000).toISOString().slice(0, 16);
+
+export function formatCampus(location?: string | null) {
+  return location?.replace(/^Kemanggisan \/ Anggrek Campus(?= · |$)/, "Anggrek")
+    .replace(/^Syahdan Campus(?= · |$)/, "Syahdan");
+}

@@ -1,3 +1,4 @@
+import "./education-dialog.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, ShieldCheck } from "lucide-react";
 
@@ -223,13 +224,13 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
       <DialogContent
-        className="block max-h-[90dvh] max-w-2xl overflow-y-auto"
+        className="education-dialog max-w-2xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           pickerInputRef.current?.focus();
         }}
       >
-        <DialogHeader>
+        <DialogHeader className="education-heading">
           <DialogTitle>Responsi Roles</DialogTitle>
           <DialogDescription>
             Assign or revoke Responsi Editor and Responsi Publisher roles. Both
@@ -237,7 +238,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 space-y-5">
+        <div className="education-body space-y-5">
           <section aria-label="Add user to roles" className="space-y-2">
             <label
               htmlFor="education-role-user-search"
@@ -308,7 +309,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                           </p>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-4">
+                      <div className="grid shrink-0 gap-2 min-[400px]:grid-cols-2">
                         {ROLE_NAMES.map((roleName) => {
                           const checked = activeRoles.includes(roleName);
                           const shortLabel =
@@ -318,7 +319,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                           return (
                             <label
                               key={roleName}
-                              className="flex items-center gap-2 text-xs font-medium text-foreground"
+                              className="flex items-center gap-2 rounded-md bg-muted/60 px-2.5 py-2 text-xs font-medium text-foreground"
                             >
                               <Switch
                                 aria-label={`Assign ${roleName} to ${person.name}`}
@@ -346,7 +347,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
             </p>
           )}
 
-          <section aria-label="Assigned role holders" className="space-y-3">
+          <section aria-label="Assigned role holders" className="space-y-3 border-t border-border pt-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-sm font-semibold text-foreground">
                 Assigned Users
@@ -435,7 +436,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                         {[person.email, person.nim].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-4">
+                    <div className="grid shrink-0 gap-2 min-[400px]:grid-cols-2">
                       {ROLE_NAMES.map((roleName) => {
                         const checked = person.roles.includes(roleName);
                         const shortLabel =
@@ -445,7 +446,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                         return (
                           <label
                             key={roleName}
-                            className="flex items-center gap-2 text-xs font-medium text-foreground"
+                            className="flex items-center gap-2 rounded-md bg-muted/60 px-2.5 py-2 text-xs font-medium text-foreground"
                           >
                             <Switch
                               aria-label={`${roleName} for ${person.name}`}

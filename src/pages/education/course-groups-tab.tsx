@@ -1,7 +1,9 @@
+import "./education-dialog.css";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   BookOpen,
   CalendarDays,
+  ChevronRight,
   CirclePlay,
   FileText,
   Pencil,
@@ -33,7 +35,7 @@ import {
   type CourseGroup,
   type CourseIconName,
 } from "@/types/education";
-import { COURSE_ICON_MAP } from "./course-icons";
+import { COURSE_ICON_MAP, courseIconLabel } from "./course-icons";
 import { EducationTable, EducationTableAction } from "./education-table";
 
 const DEFAULT_SYLLABUS_SUMMARIES: Record<string, string> = {
@@ -184,7 +186,7 @@ const CourseGroupsTab = () => {
         <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
           Course Groups
         </h2>
-        <p className="text-base text-muted-foreground">
+        <p className="text-sm leading-5 text-muted-foreground">
           Academic syllabus courses from Binus CS curriculum and associated
           learning resources.
         </p>
@@ -238,7 +240,7 @@ const CourseGroupsTab = () => {
             }
           >
             {!isError && filteredCourses.map((course) => (
-              <tr key={course.id} className={course.id === selectedCourse?.id ? "bg-muted/40" : undefined}>
+              <tr key={course.id} className={course.id === selectedCourse?.id ? "bg-semantic-info-background text-primary" : undefined}>
                 <td className="min-w-40">
                   <button
                     type="button"
@@ -329,114 +331,26 @@ const CourseGroupsTab = () => {
                     >
                       Associated Resources
                     </h4>
-                    <span className="text-xs text-muted-foreground">
-                      Managed in dedicated feature tabs
-                    </span>
                   </div>
-
-                  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 2xl:grid-cols-3">
-                    {/* Responsi Card */}
-                    <div className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Summaries
-                          </span>
-                          <FileText
-                            aria-hidden="true"
-                            className="size-4 text-primary"
-                          />
-                        </div>
-                        <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
-                          {selectedCourse.counts?.summaries ?? "Unavailable"}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Summaries available
-                        </p>
-                      </div>
-                      <div className="mt-4 border-t border-border pt-3">
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="w-full justify-center text-xs font-semibold"
-                          asChild
-                        >
-                          <Link
-                            to={`/education?tab=summaries&course=${encodeURIComponent(selectedCourse.name)}`}
-                          >
-                            Open Summaries &rarr;
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Study Clubs Card */}
-                    <div className="flex flex-col justify-between rounded-xl border border-border bg-card p-4">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Schedules
-                          </span>
-                          <CalendarDays
-                            aria-hidden="true"
-                            className="size-4 text-muted-foreground"
-                          />
-                        </div>
-                        <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
-                          {selectedCourse.counts?.schedules ?? "Unavailable"}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Study Club and Responsi sessions
-                        </p>
-                      </div>
-                      <div className="mt-4 border-t border-border pt-3">
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="w-full justify-center text-xs font-semibold"
-                          asChild
-                        >
-                          <Link
-                            to={`/education?tab=schedules&schedule=all&course=${encodeURIComponent(selectedCourse.name)}`}
-                          >
-                            View Schedules &rarr;
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Videos Card */}
-                    <div className="flex flex-col justify-between rounded-xl border border-border bg-card p-4">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Videos
-                          </span>
-                          <CirclePlay
-                            aria-hidden="true"
-                            className="size-4 text-muted-foreground"
-                          />
-                        </div>
-                        <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
-                          {selectedCourse.counts?.videos ?? "Unavailable"}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Recorded tutorials
-                        </p>
-                      </div>
-                      <div className="mt-4 border-t border-border pt-3">
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="w-full justify-center text-xs font-semibold"
-                          asChild
-                        >
-                          <Link to={`/education?tab=videos&courseId=${encodeURIComponent(selectedCourse.id)}`}>
-                            View Videos &rarr;
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
+                  <div className="divide-y divide-border rounded-lg border border-border">
+                    {([
+                      ["summaries", "Open Summaries", FileText, `summaries&course=${encodeURIComponent(selectedCourse.name)}`],
+                      ["schedules", "View Schedules", CalendarDays, `schedules&schedule=all&course=${encodeURIComponent(selectedCourse.name)}`],
+                      ["videos", "View Videos", CirclePlay, `videos&courseId=${encodeURIComponent(selectedCourse.id)}`],
+                    ] as const).map(([key, label, Icon, query]) => (
+                      <Link
+                        key={key}
+                        to={`/education?tab=${query}`}
+                        className="flex items-center gap-3 px-3 py-3 text-sm font-medium hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring"
+                      >
+                        <Icon aria-hidden="true" className="size-4 text-primary" />
+                        <span className="flex-1">{label}</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {selectedCourse.counts?.[key] ?? "Unavailable"}
+                        </span>
+                        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                      </Link>
+                    ))}
                   </div>
                 </section>
               </div>
@@ -452,8 +366,8 @@ const CourseGroupsTab = () => {
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="education-dialog max-w-2xl">
+          <DialogHeader className="education-heading">
             <DialogTitle>
               {editingCourse ? "Edit course" : "Add course"}
             </DialogTitle>
@@ -464,7 +378,7 @@ const CourseGroupsTab = () => {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={saveCourse} className="space-y-4">
+          <form onSubmit={saveCourse} className="education-body space-y-4">
             <div>
               <Label htmlFor="course-name" className="mb-1.5">
                 Course name
@@ -478,32 +392,34 @@ const CourseGroupsTab = () => {
               />
             </div>
 
-            <div>
-              <Label htmlFor="course-code" className="mb-1.5">
-                Course code
-              </Label>
-              <Input
-                id="course-code"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                placeholder="e.g. COMP6047001"
-              />
-            </div>
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="course-code" className="mb-1.5">
+                  Course code
+                </Label>
+                <Input
+                  id="course-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  placeholder="e.g. COMP6047001"
+                />
+              </div>
 
-            <div>
-              <Label htmlFor="course-semester" className="mb-1.5">
-                Curriculum semester
-              </Label>
-              <Input
-                id="course-semester"
-                type="number"
-                min={1}
-                max={2147483647}
-                step={1}
-                value={semester}
-                onChange={(event) => setSemester(event.target.value)}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
+              <div>
+                <Label htmlFor="course-semester" className="mb-1.5">
+                  Curriculum semester
+                </Label>
+                <Input
+                  id="course-semester"
+                  type="number"
+                  min={1}
+                  max={2147483647}
+                  step={1}
+                  value={semester}
+                  onChange={(event) => setSemester(event.target.value)}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground sm:col-span-2">
                 A course code and semester are required for the public site.
               </p>
             </div>
@@ -517,7 +433,7 @@ const CourseGroupsTab = () => {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Overview of topics and concepts covered in this course..."
-                className="flex min-h-[100px] w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-muted"
+                className="flex min-h-20 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-muted"
               />
             </div>
 
@@ -526,22 +442,21 @@ const CourseGroupsTab = () => {
                 Course icon
               </legend>
               <p className="text-xs text-muted-foreground">
-                Choose Auto to detect an icon from the course name, or pick one
-                of the 30 supported icons.
+                {icon ? `Selected: ${courseIconLabel(icon)}` : "Auto selects an icon from the course name."}
               </p>
               <div
                 role="group"
                 aria-label="Course icon picker"
-                className="grid max-h-52 grid-cols-4 gap-2 overflow-y-auto rounded-lg border border-border p-2 sm:grid-cols-6"
+                className="grid grid-cols-5 gap-1.5 sm:grid-cols-10"
               >
                 <button
                   type="button"
                   aria-pressed={icon === null}
                   onClick={() => setIcon(null)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-md border p-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`col-span-full flex h-10 items-center justify-center gap-2 rounded-lg border text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     icon === null
-                      ? "border-primary bg-semantic-info-background font-semibold text-primary"
-                      : "border-transparent hover:bg-muted/60"
+                      ? "border-primary ring-1 ring-inset ring-primary bg-semantic-info-background font-semibold text-primary"
+                      : "border-border hover:border-primary/50 hover:bg-muted"
                   }`}
                 >
                   <Sparkles aria-hidden="true" className="size-4" />
@@ -556,25 +471,22 @@ const CourseGroupsTab = () => {
                       type="button"
                       aria-label={iconName}
                       aria-pressed={isSelected}
-                      title={iconName}
+                      title={courseIconLabel(iconName)}
                       onClick={() => setIcon(iconName)}
-                      className={`flex flex-col items-center justify-center gap-1 rounded-md border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      className={`flex h-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isSelected
-                          ? "border-primary bg-semantic-info-background font-semibold text-primary"
-                          : "border-transparent hover:bg-muted/60"
+                          ? "border-primary ring-1 ring-inset ring-primary bg-semantic-info-background font-semibold text-primary"
+                          : "border-border hover:border-primary/50 hover:bg-muted"
                       }`}
                     >
-                      <IconComponent aria-hidden="true" className="size-4" />
-                      <span className="w-full truncate text-center">
-                        {iconName}
-                      </span>
+                      <IconComponent aria-hidden="true" className="size-5" />
                     </button>
                   );
                 })}
               </div>
             </fieldset>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="education-actions">
               <Button
                 type="button"
                 variant="outline"

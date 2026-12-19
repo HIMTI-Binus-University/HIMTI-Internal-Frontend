@@ -89,3 +89,26 @@
   white-space: nowrap;
   user-select: none;
 }
+
+.responsi-image > div {
+  @apply relative max-w-full;
+}
+.responsi-image img {
+  @apply block w-full;
+}
+.responsi-image [data-selected="true"] {
+  @apply rounded-sm ring-2 ring-primary;
+}
+.responsi-image .resize-handle {
+  @apply absolute -right-3 grid size-6 touch-none place-items-center;
+}
+.responsi-image .resize-handle::before {
+  content: "";
+  @apply size-3 rounded-full border-2 border-card bg-primary shadow-sm;
+}
+.responsi-image .top {
+  @apply -top-3 cursor-nesw-resize;
+}
+.responsi-image .bottom {
+  @apply -bottom-3 cursor-nwse-resize;
+}

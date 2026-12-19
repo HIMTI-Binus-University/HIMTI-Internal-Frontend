@@ -1,3 +1,4 @@
+import "./education-dialog.css";
 import { isAxiosError } from "axios";
 import { ChevronDown, CirclePlay, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
@@ -181,17 +182,17 @@ const VideosTab = () => {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Videos</h2>
+          <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">Videos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage YouTube recordings for Study Club and Responsi sessions.
+            Manage session recordings and standalone tutor videos.
           </p>
         </div>
         <Button type="button" onClick={(event) => openEditor(null, event.currentTarget)}><Plus aria-hidden="true" /> Add video</Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)]">
+      <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)]">
         <div className="relative">
           <Label htmlFor="video-search" className="sr-only">Search videos</Label>
           <Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-muted-foreground" />
@@ -243,10 +244,27 @@ const VideosTab = () => {
               const safeId = /^[A-Za-z0-9_-]{11}$/.test(video.youtubeVideoId) ? video.youtubeVideoId : null;
               return <tr key={video.id}>
                 <td className="min-w-72"><div className="flex items-center gap-3">
-                  {safeId ? <img src={`https://i.ytimg.com/vi/${safeId}/default.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-20 shrink-0 rounded-md bg-muted object-cover" /> : <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-md bg-muted"><CirclePlay aria-hidden="true" className="size-5" /></span>}
+                  <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+                    <CirclePlay aria-hidden="true" className="size-5" />
+                    {safeId && (
+                      <img
+                        key={safeId}
+                        src={`https://i.ytimg.com/vi/${safeId}/default.jpg`}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 size-full object-cover"
+                        onError={(event) => { event.currentTarget.hidden = true; }}
+                      />
+                    )}
+                  </span>
                   <div className="min-w-0">
                     <span className="block font-semibold text-foreground">{video.title}</span>
-                    {video.tutor && <span className="block text-xs text-muted-foreground">Tutor: {video.tutor}</span>}
+                    {(video.tutor || video.session?.lecturer) && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Tutor: {video.tutor || video.session?.lecturer}
+                      </span>
+                    )}
                   </div>
                 </div></td>
                 <td className="min-w-52">{video.session ? (<><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></>) : <span className="text-xs text-muted-foreground">Standalone tutor video</span>}</td>
@@ -268,14 +286,14 @@ const VideosTab = () => {
       </nav>}
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (!isSaving) setDialogOpen(open); }}>
-        <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto" onCloseAutoFocus={(event) => {
+        <DialogContent className="education-dialog max-w-xl" onCloseAutoFocus={(event) => {
           if (editorTrigger.current?.isConnected) {
             event.preventDefault();
             editorTrigger.current.focus();
           }
         }}>
-          <DialogHeader><DialogTitle>{editing ? "Edit video" : "Add video"}</DialogTitle><DialogDescription>Connect a YouTube recording to an Education session or directly to a course. New videos start as drafts.</DialogDescription></DialogHeader>
-          <form onSubmit={(event) => void save(event)} className="space-y-5">
+          <DialogHeader className="education-heading"><DialogTitle>{editing ? "Edit video" : "Add video"}</DialogTitle><DialogDescription>{editing ? "Update the recording and its course or session." : "Add a YouTube recording as a draft. You can publish it from Videos."}</DialogDescription></DialogHeader>
+          <form onSubmit={(event) => void save(event)} className="education-body space-y-5">
             <div className="space-y-2"><Label htmlFor="video-title">Title</Label><Input id="video-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} required /></div>
             <div className="space-y-2"><Label htmlFor="video-session">Session</Label>
               <VideoSelect id="video-session" value={sessionId} onChange={(event) => {
@@ -289,7 +307,7 @@ const VideosTab = () => {
               </VideoSelect>
               {sessions.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading sessions...</p>}
               {sessions.isError && <p role="alert" className="text-sm text-destructive">Could not load sessions. <button type="button" className="underline" onClick={() => void sessions.refetch()}>Retry</button></p>}
-              <p className="text-xs text-muted-foreground">{sessionId ? "The course is taken from the selected session." : "Select a course below for a standalone tutor video."}</p>
+              <p className="text-xs text-muted-foreground">{sessionId ? "The course is taken from the selected session." : "No session needed. Choose a course and optionally credit the tutor."}</p>
             </div>
             {!sessionId && (
               <div className="space-y-2">
@@ -332,7 +350,7 @@ const VideosTab = () => {
             {youtubeUrl.trim() && !videoId && <p className="text-sm text-destructive" role="alert">Enter a valid YouTube video URL.</p>}
             {videoId && <div className="space-y-2"><p className="text-sm font-medium text-foreground">Preview</p><iframe title="YouTube video preview" src={`https://www.youtube-nocookie.com/embed/${videoId}`} className="aspect-video w-full rounded-lg border border-border" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>}
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
-            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={isSaving} onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" disabled={isSaving || (Boolean(sessionId) && (sessions.isLoading || sessions.isError))}>{isSaving ? "Saving..." : editing ? "Save changes" : "Add draft"}</Button></div>
+            <div className="education-actions"><Button type="button" variant="outline" disabled={isSaving} onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" disabled={isSaving || (Boolean(sessionId) && (sessions.isLoading || sessions.isError))}>{isSaving ? "Saving..." : editing ? "Save changes" : "Add draft"}</Button></div>
           </form>
         </DialogContent>
       </Dialog>

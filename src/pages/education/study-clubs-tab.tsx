@@ -1,3 +1,4 @@
+import { formatCampus } from "./study-clubs";
 import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -161,12 +162,12 @@ export default function StudyClubsTab() {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
             Schedules
           </h2>
-          <p className="mt-1 text-base text-muted-foreground">
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
             Manage Study Club and Responsi schedules.
           </p>
         </div>
@@ -194,7 +195,7 @@ export default function StudyClubsTab() {
       >
         {feedback}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_minmax(180px,252px)_176px_200px_40px]">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_176px_200px_40px]">
         <div className="relative sm:col-span-2 xl:col-span-1">
           <label className="sr-only" htmlFor="session-search">
             Search sessions
@@ -361,7 +362,7 @@ export default function StudyClubsTab() {
                             {session.title}
                             <span className="mt-1 block text-xs font-normal text-muted-foreground">
                               {session.type}
-                              {session.lecturer ? ` · ${session.lecturer}` : ""}
+                              {session.lecturer ? ` · Tutor: ${session.lecturer}` : ""}
                             </span>
                           </button>
                         </div>
@@ -392,7 +393,7 @@ export default function StudyClubsTab() {
                           className="mt-0.5 size-4 shrink-0"
                         />
                         <span className="break-words">
-                          {session.location || "Online meeting"}
+                          {formatCampus(session.location) || "Online meeting"}
                         </span>
                       </span>
                       {session.capacity && (
