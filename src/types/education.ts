@@ -11,20 +11,65 @@ export type CourseGroupStatus = "ACTIVE" | "INACTIVE";
 
 export type EducationVideoStatus = "DRAFT" | "PUBLISHED";
 
+export const COURSE_ICON_NAMES = [
+  "BookOpen",
+  "GraduationCap",
+  "Library",
+  "Code",
+  "CodeXml",
+  "Terminal",
+  "Braces",
+  "Binary",
+  "Database",
+  "Server",
+  "Network",
+  "Cloud",
+  "Cpu",
+  "CircuitBoard",
+  "Monitor",
+  "Laptop",
+  "Smartphone",
+  "Globe",
+  "Shield",
+  "Lock",
+  "Brain",
+  "Bot",
+  "Calculator",
+  "Sigma",
+  "ChartBar",
+  "ChartLine",
+  "GitBranch",
+  "Workflow",
+  "Palette",
+  "PenTool",
+] as const;
+
+export type CourseIconName = (typeof COURSE_ICON_NAMES)[number];
+
+export interface EducationAnnouncement {
+  text: string;
+  link: string;
+  active: boolean;
+}
+
 export interface EducationSession {
   id: string;
   title: string;
   type: "STUDY_CLUB" | "RESPONSI";
   courseId: string;
   course: { id: string; name: string };
+  lecturer?: string | null;
   startsAt: string | null;
 }
 
 export interface EducationVideo {
   id: string;
   title: string;
-  sessionId: string;
-  session: EducationSession;
+  sessionId: string | null;
+  session: EducationSession | null;
+  courseId?: string | null;
+  course?: { id: string; name: string } | null;
+  tutor?: string | null;
   youtubeUrl: string;
   youtubeVideoId: string;
   status: EducationVideoStatus;
@@ -34,7 +79,9 @@ export interface EducationVideo {
 
 export interface EducationVideoPayload {
   title: string;
-  sessionId: string;
+  sessionId?: string | null;
+  courseId?: string | null;
+  tutor?: string | null;
   youtubeUrl: string;
 }
 
@@ -57,6 +104,7 @@ export interface CourseGroup {
   code: string | null;
   description?: string | null;
   semester?: number | null;
+  icon?: CourseIconName | null;
   status: CourseGroupStatus;
 }
 
@@ -65,6 +113,7 @@ export interface CreateCourseGroupPayload {
   code?: string | null;
   description?: string | null;
   semester?: number | null;
+  icon?: CourseIconName | null;
 }
 
 export interface UpdateCourseGroupPayload {
@@ -72,6 +121,7 @@ export interface UpdateCourseGroupPayload {
   code?: string | null;
   description?: string | null;
   semester?: number | null;
+  icon?: CourseIconName | null;
   status?: CourseGroupStatus;
 }
 

@@ -4,15 +4,25 @@ import { Api } from "@/constants/api";
 import type { operations } from "@/generated/openapi";
 import { educationKeys } from "@/api/education/queries";
 type StudyClubPayload =
-  operations["createStudyClub"]["requestBody"]["content"]["application/json"];
+  operations["createStudyClub"]["requestBody"]["content"]["application/json"] & {
+    lecturer?: string | null;
+  };
 
 type ListQuery = NonNullable<
   operations["listStudyClubs"]["parameters"]["query"]
 >;
-type ListResponse =
-  operations["listStudyClubs"]["responses"][200]["content"]["application/json"];
-type SessionResponse =
-  operations["getStudyClub"]["responses"][200]["content"]["application/json"];
+type StudyClubSessionData =
+  operations["getStudyClub"]["responses"][200]["content"]["application/json"]["data"] & {
+    lecturer?: string | null;
+  };
+type ListResponse = Omit<
+  operations["listStudyClubs"]["responses"][200]["content"]["application/json"],
+  "data"
+> & { data: StudyClubSessionData[] };
+type SessionResponse = Omit<
+  operations["getStudyClub"]["responses"][200]["content"]["application/json"],
+  "data"
+> & { data: StudyClubSessionData };
 const keys = ["education", "study-clubs"] as const;
 
 export const useGetStudyClubs = (params: ListQuery) =>

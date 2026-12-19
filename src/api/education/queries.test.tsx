@@ -27,7 +27,7 @@ it("reloads the course from Schedules when reopening Videos with a fresh cache",
   const { result } = renderHook(() => useGetEducationVideos(params), { wrapper });
 
   await waitFor(() => {
-    expect(result.current.data?.data[0].session.courseId).toBe("new-course");
+    expect(result.current.data?.data[0].session?.courseId).toBe("new-course");
   });
   expect(apiClient.get).toHaveBeenCalledWith(Api.educationVideos, { params });
 });

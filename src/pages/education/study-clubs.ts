@@ -1,9 +1,13 @@
 import type { operations } from "@/generated/openapi";
 
 export type StudyClubSession =
-  operations["getStudyClub"]["responses"][200]["content"]["application/json"]["data"];
+  operations["getStudyClub"]["responses"][200]["content"]["application/json"]["data"] & {
+    lecturer?: string | null;
+  };
 export type StudyClubPayload =
-  operations["createStudyClub"]["requestBody"]["content"]["application/json"];
+  operations["createStudyClub"]["requestBody"]["content"]["application/json"] & {
+    lecturer?: string | null;
+  };
 
 export function sessionStatus(session: StudyClubSession, now = Date.now()) {
   if (Date.parse(session.endsAt) <= now) return "Past";

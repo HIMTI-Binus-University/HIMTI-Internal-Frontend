@@ -32,8 +32,8 @@ import { normalizeEducationUrl } from "./url-input";
 
 const CAMPUSES = [
   "Alam Sutera",
-  "Anggrek",
-  "Syahdan",
+  "Kemanggisan / Anggrek Campus",
+  "Syahdan Campus",
   "Kijang",
   "Bekasi",
   "JWC",
@@ -42,6 +42,10 @@ const CAMPUSES = [
   "Malang",
   "Semarang",
 ];
+const LEGACY_CAMPUS_MAP: Record<string, string> = {
+  Anggrek: "Kemanggisan / Anggrek Campus",
+  Syahdan: "Syahdan Campus",
+};
 const ROOM_SEPARATOR = " · ";
 
 interface Props {
@@ -87,11 +91,15 @@ export default function StudyClubPanel({
   const startWib = session ? toWibInput(session.startsAt) : "";
   const endWib = session ? toWibInput(session.endsAt) : "";
   const previousLocation = session?.location ?? "";
-  const previousCampus = CAMPUSES.find((campus) =>
-    previousLocation.startsWith(`${campus}${ROOM_SEPARATOR}`),
-  );
-  const previousRoom = previousCampus
-    ? previousLocation.slice(previousCampus.length + ROOM_SEPARATOR.length)
+  const matchedPrefix = [
+    ...CAMPUSES,
+    ...Object.keys(LEGACY_CAMPUS_MAP),
+  ].find((campus) => previousLocation.startsWith(`${campus}${ROOM_SEPARATOR}`));
+  const previousCampus = matchedPrefix
+    ? (LEGACY_CAMPUS_MAP[matchedPrefix] ?? matchedPrefix)
+    : undefined;
+  const previousRoom = matchedPrefix
+    ? previousLocation.slice(matchedPrefix.length + ROOM_SEPARATOR.length)
     : "";
   const hasLegacyLocation =
     Boolean(previousLocation) && previousLocation !== "Online" && !previousCampus;
@@ -167,6 +175,7 @@ export default function StudyClubPanel({
     try {
       setSaving(true);
       const isPublic = data.has("isPublic");
+      const lecturer = text("lecturer") || null;
       await onSave({
         title: text("title"),
         type: text("type") === "Responsi" ? "Responsi" : "Study Club",
@@ -178,6 +187,7 @@ export default function StudyClubPanel({
         meetingUrl,
         registrationUrl,
         capacity,
+        ...((lecturer !== null || session?.lecturer) && { lecturer }),
         ...((isPublic || session?.isPublic) && { isPublic }),
       });
     } catch (cause) {
@@ -247,6 +257,10 @@ export default function StudyClubPanel({
               <dt className="text-muted-foreground">Location</dt>
               <dd className="break-words">
                 {session.location || "Online meeting"}
+              </dd>
+              <dt className="text-muted-foreground">Lecturer / Tutor</dt>
+              <dd className="break-words">
+                {session.lecturer || "Not specified"}
               </dd>
               <dt className="text-muted-foreground">Capacity</dt>
               <dd>
@@ -349,6 +363,19 @@ export default function StudyClubPanel({
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="session-lecturer">
+                  Lecturer / Tutor (optional)
+                </Label>
+                <Input
+                  id="session-lecturer"
+                  name="lecturer"
+                  defaultValue={session?.lecturer ?? ""}
+                  maxLength={255}
+                  className="h-11"
+                  placeholder="Enter the lecturer or tutor name"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="session-description">

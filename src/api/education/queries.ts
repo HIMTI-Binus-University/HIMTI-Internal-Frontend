@@ -22,9 +22,11 @@ import type {
   EducationVideoQueryParams,
   EducationVideoStatus,
   EducationSession,
+  EducationAnnouncement,
 } from "@/types/education";
 
 export const educationKeys = {
+  announcement: ["education", "announcement"] as const,
   courseGroups: ["education", "course-groups"] as const,
   videos: ["education", "videos"] as const,
   sessions: ["education", "study-clubs", "video-options"] as const,
@@ -39,6 +41,29 @@ const invalidateVideoCounts = (client: ReturnType<typeof useQueryClient>) =>
     client.invalidateQueries({ queryKey: educationKeys.videos }),
     client.invalidateQueries({ queryKey: educationKeys.courseGroups }),
   ]);
+
+export const useGetEducationAnnouncement = () =>
+  useQuery({
+    queryKey: educationKeys.announcement,
+    queryFn: () =>
+      apiClient
+        .get<{ data: EducationAnnouncement }>(Api.educationAnnouncement)
+        .then((response) => response.data.data),
+  });
+
+export const useUpdateEducationAnnouncement = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: EducationAnnouncement) =>
+      apiClient
+        .put<{ data: EducationAnnouncement }>(Api.educationAnnouncement, payload)
+        .then((response) => response.data.data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(educationKeys.announcement, data);
+    },
+  });
+};
 
 export const useGetEducationSessions = (enabled = true) =>
   useQuery({

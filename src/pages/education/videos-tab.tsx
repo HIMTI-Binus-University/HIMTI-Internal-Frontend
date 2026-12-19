@@ -74,6 +74,8 @@ const VideosTab = () => {
   const [editing, setEditing] = useState<EducationVideo | null>(null);
   const [title, setTitle] = useState("");
   const [sessionId, setSessionId] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [tutor, setTutor] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [formError, setFormError] = useState("");
   const videos = useGetEducationVideos({
@@ -113,6 +115,8 @@ const VideosTab = () => {
     setEditing(video);
     setTitle(video?.title ?? "");
     setSessionId(video?.sessionId ?? "");
+    setSelectedCourseId(video?.session?.courseId ?? video?.courseId ?? courseId);
+    setTutor(video?.tutor ?? "");
     setYoutubeUrl(video?.youtubeUrl ?? "");
     setFormError("");
     setDialogOpen(true);
@@ -120,17 +124,30 @@ const VideosTab = () => {
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!title.trim() || !sessionId || !normalizedYoutubeUrl || !videoId) {
-      setFormError("Enter a title, select a session, and provide a valid YouTube video URL.");
+    if (!title.trim() || !normalizedYoutubeUrl || !videoId) {
+      setFormError("Enter a title and provide a valid YouTube video URL.");
       return;
     }
-    if (!sessions.data?.some((session) => session.id === sessionId)) {
-      setFormError("The selected session is unavailable. Refresh the session list and try again.");
+    if (sessionId) {
+      if (!sessions.data?.some((session) => session.id === sessionId)) {
+        setFormError("The selected session is unavailable. Refresh the session list and try again.");
+        return;
+      }
+    } else if (!selectedCourseId) {
+      setFormError("Select a session or a course for this video.");
       return;
     }
     setFormError("");
     try {
-      const payload = { title: title.trim(), sessionId, youtubeUrl: normalizedYoutubeUrl };
+      const trimmedTutor = tutor.trim();
+      const payload = {
+        title: title.trim(),
+        ...(sessionId
+          ? { sessionId, ...(editing && !editing.sessionId ? { courseId: null } : {}) }
+          : { courseId: selectedCourseId, sessionId: null }),
+        ...(trimmedTutor ? { tutor: trimmedTutor } : editing?.tutor ? { tutor: null } : {}),
+        youtubeUrl: normalizedYoutubeUrl,
+      };
       if (editing) await updateVideo.mutateAsync({ id: editing.id, ...payload });
       else await createVideo.mutateAsync(payload);
       notify(editing ? "Video updated." : "Video added as a draft.", "success");
@@ -227,10 +244,13 @@ const VideosTab = () => {
               return <tr key={video.id}>
                 <td className="min-w-72"><div className="flex items-center gap-3">
                   {safeId ? <img src={`https://i.ytimg.com/vi/${safeId}/default.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-20 shrink-0 rounded-md bg-muted object-cover" /> : <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-md bg-muted"><CirclePlay aria-hidden="true" className="size-5" /></span>}
-                  <span className="font-semibold text-foreground">{video.title}</span>
+                  <div className="min-w-0">
+                    <span className="block font-semibold text-foreground">{video.title}</span>
+                    {video.tutor && <span className="block text-xs text-muted-foreground">Tutor: {video.tutor}</span>}
+                  </div>
                 </div></td>
-                <td className="min-w-52"><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></td>
-                <td className="min-w-40 text-muted-foreground">{video.session.course.name}</td>
+                <td className="min-w-52">{video.session ? (<><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></>) : <span className="text-xs text-muted-foreground">Standalone tutor video</span>}</td>
+                <td className="min-w-40 text-muted-foreground">{video.session?.course.name ?? video.course?.name ?? "Unknown course"}</td>
                 <td><span className={video.status === "PUBLISHED" ? "rounded-md bg-semantic-success-background px-2 py-1 text-xs font-medium text-semantic-success" : "rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"}>{video.status === "PUBLISHED" ? "Published" : "Draft"}</span></td>
                 <td><div className="flex gap-2">
                   <EducationTableAction onClick={(event) => openEditor(video, event.currentTarget)} aria-label={`Edit ${video.title}`}><Pencil aria-hidden="true" /></EducationTableAction>
@@ -254,18 +274,41 @@ const VideosTab = () => {
             editorTrigger.current.focus();
           }
         }}>
-          <DialogHeader><DialogTitle>{editing ? "Edit video" : "Add video"}</DialogTitle><DialogDescription>Connect a YouTube recording to an Education session. New videos start as drafts.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{editing ? "Edit video" : "Add video"}</DialogTitle><DialogDescription>Connect a YouTube recording to an Education session or directly to a course. New videos start as drafts.</DialogDescription></DialogHeader>
           <form onSubmit={(event) => void save(event)} className="space-y-5">
             <div className="space-y-2"><Label htmlFor="video-title">Title</Label><Input id="video-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} required /></div>
             <div className="space-y-2"><Label htmlFor="video-session">Session</Label>
-              <VideoSelect id="video-session" value={sessionId} onChange={(event) => setSessionId(event.target.value)} required disabled={sessions.isLoading || sessions.isError}>
-                <option value="">Select a session</option>
+              <VideoSelect id="video-session" value={sessionId} onChange={(event) => {
+                const nextSessionId = event.target.value;
+                setSessionId(nextSessionId);
+                const matched = sessions.data?.find((item) => item.id === nextSessionId);
+                if (matched) setSelectedCourseId(matched.courseId);
+              }} disabled={sessions.isLoading || sessions.isError}>
+                <option value="">No session (standalone tutor video)</option>
                 {(sessions.data ?? []).map((session) => <option key={session.id} value={session.id}>{session.title} — {session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"} — {session.course.name} — {formatSessionDate(session.startsAt)}</option>)}
               </VideoSelect>
               {sessions.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading sessions...</p>}
               {sessions.isError && <p role="alert" className="text-sm text-destructive">Could not load sessions. <button type="button" className="underline" onClick={() => void sessions.refetch()}>Retry</button></p>}
-              {!sessions.isLoading && !sessions.isError && sessions.data?.length === 0 && <p className="text-sm text-muted-foreground">No Education sessions are available. Create a session first, then add its recording.</p>}
-              <p className="text-xs text-muted-foreground">The course is taken from the selected session.</p>
+              <p className="text-xs text-muted-foreground">{sessionId ? "The course is taken from the selected session." : "Select a course below for a standalone tutor video."}</p>
+            </div>
+            {!sessionId && (
+              <div className="space-y-2">
+                <Label htmlFor="video-course">Course</Label>
+                <VideoSelect id="video-course" value={selectedCourseId} onChange={(event) => setSelectedCourseId(event.target.value)} required>
+                  <option value="">Select a course</option>
+                  {(courses.data ?? []).map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+                </VideoSelect>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="video-tutor">Tutor (optional)</Label>
+              <Input
+                id="video-tutor"
+                value={tutor}
+                maxLength={255}
+                onChange={(event) => setTutor(event.target.value)}
+                placeholder="Enter the lecturer or tutor name"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="video-url">YouTube video URL</Label>
@@ -289,7 +332,7 @@ const VideosTab = () => {
             {youtubeUrl.trim() && !videoId && <p className="text-sm text-destructive" role="alert">Enter a valid YouTube video URL.</p>}
             {videoId && <div className="space-y-2"><p className="text-sm font-medium text-foreground">Preview</p><iframe title="YouTube video preview" src={`https://www.youtube-nocookie.com/embed/${videoId}`} className="aspect-video w-full rounded-lg border border-border" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>}
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
-            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={isSaving} onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" disabled={isSaving || sessions.isLoading || sessions.isError || !sessions.data?.length}>{isSaving ? "Saving..." : editing ? "Save changes" : "Add draft"}</Button></div>
+            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={isSaving} onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" disabled={isSaving || (Boolean(sessionId) && (sessions.isLoading || sessions.isError))}>{isSaving ? "Saving..." : editing ? "Save changes" : "Add draft"}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
