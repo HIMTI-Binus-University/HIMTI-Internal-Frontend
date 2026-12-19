@@ -95,7 +95,7 @@ export interface ResponsiSummary {
   createdAt?: string;
 }
 
-export type ResponsiEditorCandidate = { id: string; name: string };
+export type ResponsiEditorCandidate = { id: string; name: string; email?: string };
 
 export interface ResponsiDetail extends ResponsiSummary {
   approvedById?: string | null;

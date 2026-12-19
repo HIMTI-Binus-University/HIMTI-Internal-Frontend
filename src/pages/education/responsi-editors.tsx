@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+﻿import { useGetUsers } from "@/api/rbac/queries";
+import { useEffect, useState } from "react";
 import {
   useAssignResponsiEditors,
   useGetResponsiEditorCandidates,
@@ -18,16 +19,33 @@ import type { ResponsiEditorCandidate } from "@/types/education";
 export default function ResponsiEditors({
   id,
   editors,
+  canSearchUsers,
   onClose,
 }: {
   id: string;
+  canSearchUsers: boolean;
   editors: ResponsiEditorCandidate[];
   onClose: () => void;
 }) {
   const [selected, setSelected] = useState(editors);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
-  const candidates = useGetResponsiEditorCandidates(search);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(input.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [input]);
+
+  const users = useGetUsers(
+    { page: 1, limit: 20, status: "ACTIVE", search: search || undefined },
+    canSearchUsers,
+  );
+  const education = useGetResponsiEditorCandidates(canSearchUsers ? "" : search);
+  const candidates = canSearchUsers ? users : education;
+  const results = canSearchUsers ? users.data?.data : education.data;
+  const waiting = input.trim() !== search || candidates.isFetching;
+  const available = results?.filter(
+    (person) => !selected.some(({ id }) => id === person.id),
+  );
   const assign = useAssignResponsiEditors();
   const notify = useNotification();
   const [error, setError] = useState("");
@@ -52,8 +70,11 @@ export default function ResponsiEditors({
         </SheetHeader>
         <ul className="mt-4 space-y-2" aria-label="Assigned editors">
           {selected.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="break-words">{person.name}</span>
+            <li key={person.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 break-words">
+                {person.name}
+                {person.email && <span className="block text-xs text-muted-foreground">{person.email}</span>}
+              </span>
               <Button
                 size="sm"
                 variant="ghost"
@@ -66,35 +87,31 @@ export default function ResponsiEditors({
             </li>
           ))}
         </ul>
-        <form
-          className="mt-4 flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearch(input.trim());
-          }}
-        >
-          <Input
-            aria-label="Find editors by name"
-            placeholder="Find by name"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            maxLength={100}
-          />
-          <Button type="submit" variant="outline" disabled={input.trim().length < 2}>
-            Search
-          </Button>
-        </form>
-        {candidates.isFetching && <p role="status" className="mt-2 text-sm">Searching…</p>}
+        <label className="mt-5 block text-sm font-medium" htmlFor="editor-search">
+          {canSearchUsers ? "Search by name or email" : "Search by name"}
+        </label>
+        <Input
+          id="editor-search"
+          className="mt-2"
+          placeholder={canSearchUsers ? "Name or email" : "Enter at least two characters"}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          maxLength={100}
+        />
+        {waiting && <p role="status" className="mt-2 text-sm">Searching...</p>}
         {candidates.isError && <p role="alert" className="mt-2 text-sm text-destructive">Search failed. Try again.</p>}
-        {candidates.data?.length === 0 && <p className="mt-2 text-sm">No editors found.</p>}
-        <ul className="mt-3 space-y-2" aria-label="Editor search results">
-          {candidates.data?.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="break-words">{person.name}</span>
+        {!waiting && available?.length === 0 && <p role="status" className="mt-2 text-sm">No more matching users.</p>}
+        <ul className="mt-3 max-h-72 divide-y overflow-y-auto" aria-label="Editor search results">
+          {!waiting && available?.map((person) => (
+            <li key={person.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 break-words">
+                {person.name}
+                {person.email && <span className="block text-xs text-muted-foreground">{person.email}</span>}
+              </span>
               <Button
                 size="sm"
                 variant="outline"
-                disabled={assign.isPending || selected.some(({ id }) => id === person.id)}
+                disabled={assign.isPending}
                 aria-label={`Add ${person.name}`}
                 onClick={() => setSelected([...selected, person])}
               >

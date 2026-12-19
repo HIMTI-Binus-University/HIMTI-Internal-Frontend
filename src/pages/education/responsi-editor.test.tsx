@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import ResponsiEditor from "./responsi-editor";
 
@@ -146,4 +147,39 @@ it("asks before replacing existing content and rejects other file types", async 
     await within(doc).findByRole("heading", { name: "New", level: 1 }),
   ).toBeInTheDocument();
   expect(doc).not.toHaveTextContent("Existing text");
+});
+
+it("keeps the selected image width when saved Markdown is reopened", async () => {
+  const onChange = vi.fn();
+  const { unmount } = render(
+    <ResponsiEditor value="![Tree](https://example.org/tree.png)" onChange={onChange} />,
+  );
+  const doc = await screen.findByRole("textbox", { name: "Summary content" });
+  const { editor } = doc as HTMLElement & { editor: Editor };
+  act(() => { editor.commands.setNodeSelection(0); });
+  const slider = await screen.findByRole("slider", { name: "Image width" });
+  fireEvent.change(slider, { target: { value: "45" } });
+  const saved = onChange.mock.lastCall?.[0];
+  expect(saved).toContain('![Tree](https://example.org/tree.png "width=45%")');
+  unmount();
+  render(<ResponsiEditor value={saved} readOnly />);
+  expect(await screen.findByRole("img", { name: "Tree" })).toHaveStyle({ width: "45%" });
+  expect(screen.queryByRole("slider")).toBeNull();
+});
+
+it("imports headings, lists and fenced code from a Notion-style Markdown export", async () => {
+  const onChange = vi.fn();
+  render(<ResponsiEditor value="" onChange={onChange} />);
+  const button = await screen.findByRole("button", { name: "Import .md" });
+  expect(button).toBeVisible();
+  const input = screen.getByLabelText("Markdown file to import");
+  const choose = vi.spyOn(input, "click");
+  fireEvent.click(button);
+  expect(choose).toHaveBeenCalledOnce();
+  const notes = "\uFEFF# Algorithms\r\n\r\n## Steps\r\n\r\n- Read\r\n- Plan\r\n\r\n1. Write\r\n2. Run\r\n\r\n```python\r\ndef run():\r\n    return 42\r\n```";
+  fireEvent.change(input, { target: { files: [markdownFile(notes, "Algorithms 123abc.md")] } });
+  expect(await screen.findByRole("heading", { level: 1, name: "Algorithms" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 2, name: "Steps" })).toBeVisible();
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Read", "Plan", "Write", "Run"]);
+  expect(onChange.mock.lastCall?.[0]).toContain("```python\ndef run():\n    return 42\n```");
 });

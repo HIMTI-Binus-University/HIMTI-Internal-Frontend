@@ -62,6 +62,11 @@ function publicHttpsUrl(value: string) {
   }
 }
 
+function imageWidth(title: unknown) {
+  const match = typeof title === "string" && /^width=([1-9]\d|100)%$/.exec(title);
+  return match ? Number(match[1]) : undefined;
+}
+
 const editorExtensions = [
   CodeBlockLowlight.configure({
     lowlight: createLowlight({ cpp, javascript, python, sql }),
@@ -71,13 +76,24 @@ const editorExtensions = [
   }),
   TableKit,
   Image.extend({
+    parseMarkdown(token, helpers) {
+      const width = imageWidth(token.title);
+      return helpers.createNode("image", {
+        src: token.href,
+        alt: token.text,
+        title: token.title,
+        width: width ? `${width}%` : null,
+      });
+    },
     renderHTML({ HTMLAttributes }) {
-      const { src, alt } = HTMLAttributes;
+      const { src, alt, title } = HTMLAttributes;
+      const width = imageWidth(title);
       return [
         "img",
         {
           src: typeof src === "string" ? publicHttpsUrl(src) : undefined,
           alt: typeof alt === "string" ? alt : "",
+          style: width ? `width: ${width}%` : undefined,
           referrerpolicy: "no-referrer",
         },
       ];
@@ -163,7 +179,7 @@ export default function ResponsiEditor({
       lastMarkdown.current = editor.getMarkdown();
       onChange?.(lastMarkdown.current);
     },
-  }, [provider]);
+  }, [provider, readOnly]);
 
   useEffect(() => {
     if (provider || !editor || value === lastMarkdown.current) return;
@@ -183,6 +199,8 @@ export default function ResponsiEditor({
     selector: ({ editor }) =>
       editor
         ? {
+            image: editor.isActive("image"),
+            width: imageWidth(editor.getAttributes("image").title) ?? 100,
             bold: editor.isActive("bold"),
             italic: editor.isActive("italic"),
             strike: editor.isActive("strike"),
@@ -209,10 +227,10 @@ export default function ResponsiEditor({
         Loading editor...
       </p>
     );
-  if (readOnly) return <EditorContent editor={editor} />;
+  if (readOnly) return <EditorContent className="min-h-0 overflow-auto" editor={editor} />;
 
   const applyImport = (markdown: string) => {
-    editor.chain().focus().setContent(markdown, { contentType: "markdown" }).run();
+    editor.chain().focus(undefined, { scrollIntoView: false }).setContent(markdown, { contentType: "markdown" }).run();
     setPendingImport(null);
   };
 
@@ -445,13 +463,16 @@ export default function ResponsiEditor({
           )}
         </div>
         <div className="flex items-center border-r border-border px-1">
-          <IconButton
-            label="Import Markdown"
-            className="size-11"
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-11"
             onClick={() => importInput.current?.click()}
           >
             <FileUp aria-hidden="true" />
-          </IconButton>
+            Import .md
+          </Button>
           <input
             ref={importInput}
             type="file"
@@ -505,6 +526,24 @@ export default function ResponsiEditor({
           </select>
         )}
       </div>
+      {active?.image && (
+        <label className="flex items-center gap-3 border-b border-border px-4 py-2 text-sm">
+          Image width
+          <input
+            type="range"
+            aria-label="Image width"
+            className="min-w-0 max-w-64 flex-1 accent-primary"
+            min={10}
+            max={100}
+            value={active.width}
+            onChange={(event) => editor.commands.updateAttributes("image", {
+              width: `${event.target.value}%`,
+              title: `width=${event.target.value}%`,
+            })}
+          />
+          <span className="tabular-nums">{active.width}%</span>
+        </label>
+      )}
       <div className="min-h-0 flex-1 overflow-auto">
         {importError && (
           <p role="alert" className="border-b border-border px-4 py-3 text-sm text-destructive">
@@ -540,6 +579,13 @@ export default function ResponsiEditor({
             onSubmit={submitInsert}
             className="space-y-3 border-b border-border p-4"
           >
+            {insert === "Image" && (
+              <p className="text-sm text-muted-foreground">
+                Images are link-only due to VPS storage limits. Paste a direct HTTPS link
+                from a free host like Postimages. Discord image links expire in 2-3 days.
+                Select the inserted image to resize it.
+              </p>
+            )}
             <Label htmlFor="responsi-insert-option">
               {isUrl ? `${insert} URL` : `${insert} (LaTeX)`}
             </Label>
