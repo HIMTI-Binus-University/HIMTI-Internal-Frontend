@@ -79,6 +79,16 @@ const mockUpdate = vi.fn().mockResolvedValue({
 });
 
 vi.mock("@/api/education/queries", () => ({
+  useGetEducationAnnouncement: () => ({
+    data: { text: "", link: "", active: false },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useUpdateEducationAnnouncement: () => ({
+    mutateAsync: vi.fn().mockResolvedValue({ text: "", link: "", active: false }),
+    isPending: false,
+  }),
   useGetCourseGroups: () => ({
     data: [
       {

@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -27,7 +28,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { CourseGroup } from "@/types/education";
+import {
+  COURSE_ICON_NAMES,
+  type CourseGroup,
+  type CourseIconName,
+} from "@/types/education";
+import { COURSE_ICON_MAP } from "./course-icons";
 import { EducationTable, EducationTableAction } from "./education-table";
 
 const DEFAULT_SYLLABUS_SUMMARIES: Record<string, string> = {
@@ -86,6 +92,7 @@ const CourseGroupsTab = () => {
   const [code, setCode] = useState("");
   const [semester, setSemester] = useState("");
   const [description, setDescription] = useState("");
+  const [icon, setIcon] = useState<CourseIconName | null>(null);
 
   const selectedCourse =
     courses.find((course) => course.id === selectedId) ?? courses[0];
@@ -112,6 +119,7 @@ const CourseGroupsTab = () => {
     setCode("");
     setSemester("");
     setDescription("");
+    setIcon(null);
     setDialogOpen(true);
   };
 
@@ -121,6 +129,7 @@ const CourseGroupsTab = () => {
     setCode(course.code ?? "");
     setSemester(course.semester?.toString() ?? "");
     setDescription(course.description ?? "");
+    setIcon(course.icon ?? null);
     setDialogOpen(true);
   };
 
@@ -143,6 +152,7 @@ const CourseGroupsTab = () => {
           name: trimmedName,
           code: code.trim() || null,
           description: description.trim() || null,
+          ...((icon !== null || editingCourse.icon != null) && { icon }),
           ...((semester || editingCourse.semester != null) && { semester: courseSemester }),
         });
         notify("Course updated successfully.", "success");
@@ -151,6 +161,7 @@ const CourseGroupsTab = () => {
           name: trimmedName,
           code: code.trim() || null,
           description: description.trim() || null,
+          ...(icon !== null && { icon }),
           ...(semester && { semester: courseSemester }),
         });
         setSelectedId(created.id);
@@ -509,6 +520,59 @@ const CourseGroupsTab = () => {
                 className="flex min-h-[100px] w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-muted"
               />
             </div>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-foreground">
+                Course icon
+              </legend>
+              <p className="text-xs text-muted-foreground">
+                Choose Auto to detect an icon from the course name, or pick one
+                of the 30 supported icons.
+              </p>
+              <div
+                role="group"
+                aria-label="Course icon picker"
+                className="grid max-h-52 grid-cols-4 gap-2 overflow-y-auto rounded-lg border border-border p-2 sm:grid-cols-6"
+              >
+                <button
+                  type="button"
+                  aria-pressed={icon === null}
+                  onClick={() => setIcon(null)}
+                  className={`flex flex-col items-center justify-center gap-1 rounded-md border p-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    icon === null
+                      ? "border-primary bg-semantic-info-background font-semibold text-primary"
+                      : "border-transparent hover:bg-muted/60"
+                  }`}
+                >
+                  <Sparkles aria-hidden="true" className="size-4" />
+                  <span className="truncate">Auto</span>
+                </button>
+                {COURSE_ICON_NAMES.map((iconName) => {
+                  const IconComponent = COURSE_ICON_MAP[iconName];
+                  const isSelected = icon === iconName;
+                  return (
+                    <button
+                      key={iconName}
+                      type="button"
+                      aria-label={iconName}
+                      aria-pressed={isSelected}
+                      title={iconName}
+                      onClick={() => setIcon(iconName)}
+                      className={`flex flex-col items-center justify-center gap-1 rounded-md border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        isSelected
+                          ? "border-primary bg-semantic-info-background font-semibold text-primary"
+                          : "border-transparent hover:bg-muted/60"
+                      }`}
+                    >
+                      <IconComponent aria-hidden="true" className="size-4" />
+                      <span className="w-full truncate text-center">
+                        {iconName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button

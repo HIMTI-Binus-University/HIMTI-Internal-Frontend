@@ -122,13 +122,24 @@ describe("VideosTab", () => {
     expect(screen.getByRole("option", { name: /Limits review.*31 Oct 2026, 10:00 WIB/ })).toBeInTheDocument();
   });
 
-  it("shows a useful empty-session state and prevents creating a video", () => {
+  it("allows creating a standalone tutor video with a course when no sessions exist", async () => {
     mocks.sessions.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: mocks.refetch });
     render(<VideosTab />);
     fireEvent.click(screen.getByRole("button", { name: "Add video" }));
-    expect(screen.getByText(/No Education sessions are available/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add draft" })).toBeDisabled();
-    expect(mocks.create).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Limits walkthrough" } });
+    fireEvent.change(screen.getByLabelText("Course"), { target: { value: "course-1" } });
+    fireEvent.change(screen.getByLabelText("Tutor (optional)"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByLabelText("YouTube video URL"), { target: { value: "https://youtu.be/dQw4w9WgXcQ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add draft" }));
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith({
+        title: "Limits walkthrough",
+        courseId: "course-1",
+        sessionId: null,
+        tutor: "Jane Doe",
+        youtubeUrl: "https://youtu.be/dQw4w9WgXcQ",
+      }),
+    );
   });
 
   it("offers Study Club and Responsi sessions in the editor", () => {
@@ -142,13 +153,13 @@ describe("VideosTab", () => {
     expect(screen.getByRole("option", { name: /Limits practice.*Study Club/ })).toHaveValue("session-2");
   });
 
-  it("offers a retry and prevents saving when sessions cannot be loaded", () => {
+  it("offers a retry when sessions cannot be loaded while allowing standalone videos", () => {
     mocks.sessions.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch: mocks.refetch });
     render(<VideosTab />);
     fireEvent.click(screen.getByRole("button", { name: "Add video" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Could not load sessions.");
     expect(screen.getByLabelText("Session")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Add draft" })).toBeDisabled();
+    expect(screen.getByLabelText("Course")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(mocks.refetch).toHaveBeenCalled();
   });

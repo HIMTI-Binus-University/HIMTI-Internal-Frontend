@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Container, PageLayout } from "@/components/Utils";
 import type { EducationTabId } from "@/types/education";
 import CourseGroupsTab from "./course-groups-tab";
+import { EducationAnnouncementButton } from "./announcement-modal";
 import ResponsiTab from "./responsi-tab";
 import VideosTab from "./videos-tab";
 import StudyClubsTab from "./study-clubs-tab";
@@ -119,16 +120,22 @@ const EducationPage = () => {
       breadcrumbs={["Education", activeTab.label]}
     >
       <div className="flex flex-col gap-4 lg:gap-5">
-        <section aria-labelledby="education-heading">
-          <h2
-            id="education-heading"
-            className="text-ds-h2 font-bold tracking-tight text-foreground"
-          >
-            Education
-          </h2>
-          <p className="mt-1 text-base text-muted-foreground">
-            Manage summaries, schedules, videos, and course groups.
-          </p>
+        <section
+          aria-labelledby="education-heading"
+          className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+          <div>
+            <h2
+              id="education-heading"
+              className="text-ds-h2 font-bold tracking-tight text-foreground"
+            >
+              Education
+            </h2>
+            <p className="mt-1 text-base text-muted-foreground">
+              Manage summaries, schedules, videos, and course groups.
+            </p>
+          </div>
+          <EducationAnnouncementButton />
         </section>
 
         <div className="lg:hidden">

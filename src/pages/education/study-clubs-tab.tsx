@@ -81,7 +81,9 @@ export default function StudyClubsTab() {
   });
   const createMutation = useCreateStudyClub();
   const updateMutation = useUpdateStudyClub();
-  const visible = response?.data ?? [];
+  const visible = [...(response?.data ?? [])].sort(
+    (left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt),
+  );
   const total = response?.pagination.total ?? 0;
   const totalPages = response?.pagination.totalPages ?? 1;
   const currentPage = Math.min(page, totalPages);
@@ -359,6 +361,7 @@ export default function StudyClubsTab() {
                             {session.title}
                             <span className="mt-1 block text-xs font-normal text-muted-foreground">
                               {session.type}
+                              {session.lecturer ? ` · ${session.lecturer}` : ""}
                             </span>
                           </button>
                         </div>
