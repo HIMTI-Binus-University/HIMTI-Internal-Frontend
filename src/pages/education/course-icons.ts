@@ -66,3 +66,6 @@ export const COURSE_ICON_MAP: Record<CourseIconName, LucideIcon> = {
   Palette,
   PenTool,
 };
+
+export const courseIconLabel = (name: CourseIconName) =>
+  name.replace(/([a-z])([A-Z])/g, "$1 $2");

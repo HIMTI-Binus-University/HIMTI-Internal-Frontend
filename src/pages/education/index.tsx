@@ -120,10 +120,10 @@ const EducationPage = () => {
       title="Education"
       breadcrumbs={["Education", activeTab.label]}
     >
-      <div className="flex flex-col gap-4 lg:gap-5">
+      <div className="flex flex-col min-w-0 gap-4">
         <section
           aria-labelledby="education-heading"
-          className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+          className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
         >
           <div>
             <h2
@@ -132,17 +132,17 @@ const EducationPage = () => {
             >
               Education
             </h2>
-            <p className="mt-1 text-base text-muted-foreground">
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">
               Manage summaries, schedules, videos, and course groups.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:w-full">
             <EducationRolesButton />
             <EducationAnnouncementButton />
           </div>
         </section>
 
-        <div className="lg:hidden">
+        <div className="md:hidden">
           <label htmlFor="education-section-select" className="sr-only">
             Education section
           </label>
@@ -175,13 +175,11 @@ const EducationPage = () => {
           role="tablist"
           aria-label="Education sections"
           onKeyDown={moveTabFocus}
-          className="hidden gap-0 rounded-xl border border-border bg-card p-1 lg:grid lg:grid-cols-4"
+          className="hidden gap-1 rounded-xl border border-border bg-card p-1 md:grid md:grid-cols-4"
         >
-          {EDUCATION_TABS.map((tab, index) => {
+          {EDUCATION_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = tab.id === activeTab.id;
-            const previousIsActive =
-              EDUCATION_TABS[index - 1]?.id === activeTab.id;
 
             return (
               <button
@@ -196,14 +194,10 @@ const EducationPage = () => {
                 aria-controls={`education-panel-${tab.id}`}
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => selectTab(tab)}
-                className={`flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                   isActive
-                    ? "bg-semantic-info-background font-semibold text-primary"
+                    ? "bg-semantic-info-background ring-1 ring-inset ring-primary/20 font-semibold text-primary"
                     : "text-foreground hover:bg-muted/60"
-                } ${
-                  index > 0 && !isActive && !previousIsActive
-                    ? "lg:border-l lg:border-border"
-                    : ""
                 }`}
               >
                 <Icon

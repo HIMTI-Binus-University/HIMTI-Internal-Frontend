@@ -29,13 +29,13 @@ export function EducationTable({
     >
       <table className={`w-full ${minWidth} text-left text-sm`}>
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 z-10 bg-card">
+        <thead className="sticky top-0 z-10 bg-muted">
           <tr>
             {columns.map((column) => (
               <th
                 key={column}
                 scope="col"
-                className={`whitespace-nowrap border-b border-border ${cellX} py-3.5 text-xs font-semibold text-foreground`}
+                className={`whitespace-nowrap border-b border-border ${cellX} py-3 text-xs font-semibold text-muted-foreground`}
               >
                 {column}
               </th>
@@ -43,13 +43,13 @@ export function EducationTable({
           </tr>
         </thead>
         <tbody
-          className={`divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:py-4 [&>tr>td]:align-middle ${dense ? "[&>tr>td]:px-4" : "[&>tr>td]:px-5"}`}
+          className={`divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:py-3 [&>tr>td]:align-middle ${dense ? "[&>tr>td]:px-4" : "[&>tr>td]:px-5"}`}
         >
           {children}
         </tbody>
       </table>
       {state && (
-        <div className="sticky left-0 space-y-3 px-4 py-8 text-center text-sm text-muted-foreground">
+        <div className="sticky left-0 space-y-3 px-4 py-12 leading-6 [&_[role=alert]]:text-destructive [&_[role=status]]:font-medium text-center text-sm text-muted-foreground">
           {state}
         </div>
       )}
@@ -66,7 +66,7 @@ export const EducationTableAction = forwardRef<HTMLButtonElement, ButtonProps>(
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 min-w-11 whitespace-nowrap"
+        className="min-h-11 min-w-11 whitespace-nowrap lg:min-h-9 lg:min-w-9"
       />
     );
   },

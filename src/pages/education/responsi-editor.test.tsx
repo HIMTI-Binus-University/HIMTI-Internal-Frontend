@@ -212,3 +212,12 @@ it("imports headings, lists and fenced code from a Notion-style Markdown export"
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Read", "Plan", "Write", "Run"]);
   expect(onChange.mock.lastCall?.[0]).toContain("```python\ndef run():\n    return 42\n```");
 });
+
+it("exposes image controls on selection and keeps insecure sources out of the editable document", async () => {
+  render(<ResponsiEditor value="![Tree](https://example.org/tree.png)\n\n![Unsafe](http://example.org/tree.png)" />);
+  const image = await screen.findByRole("img", { name: "Tree" });
+  expect(screen.getByRole("img", { name: "Unsafe" })).not.toHaveAttribute("src");
+  fireEvent.mouseDown(image);
+  expect(await screen.findByRole("slider", { name: "Image width" })).toBeInTheDocument();
+  expect(image.parentElement?.querySelectorAll(".resize-handle")).toHaveLength(2);
+});
