@@ -35,12 +35,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type {
   ResponsiEditorCandidate,
   ResponsiStatus,
@@ -121,6 +121,8 @@ const ResponsiWorkspace = ({
   const [approval, setApproval] = useState(initialApproval);
   const [revision, setRevision] = useState(initialCollaborationRevision);
   const [status, setStatus] = useState<ResponsiStatus>(summary.status);
+  const published = status === "PUBLISHED";
+  const readOnly = published || !canSave;
   const [editorsOpen, setEditorsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(initialPreview);
@@ -315,15 +317,36 @@ const ResponsiWorkspace = ({
               <Eye />
               Preview
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={isPending || !course || !canSave}
-              onClick={saveDraft}
-            >
-              <Save />
-              {isPending ? "Saving..." : "Save draft"}
-            </Button>
+            {published ? (
+              canEdit && (
+                <ConfirmAction
+                  label="Return to draft"
+                  description="This will unpublish the summary so you can edit it."
+                  onConfirm={async () => {
+                    const updated = await updateResponsiMutation.mutateAsync({
+                      id: activeId,
+                      status: "DRAFT",
+                    });
+                    setStatus(updated.status);
+                    setApproval(updated.approvedById);
+                    setRevision(updated.collaborationRevision);
+                    onSaved?.(updated);
+                  }}
+                >
+                  <Button size="sm" disabled={isPending}>Return to draft</Button>
+                </ConfirmAction>
+              )
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={isPending || !course || !canSave}
+                onClick={saveDraft}
+              >
+                <Save />
+                {isPending ? "Saving..." : "Save draft"}
+              </Button>
+            )}
             {reviewAction && (
               <Button size="sm" disabled={isPending || !course} onClick={moveStatus}>
                 <Send />
@@ -353,6 +376,11 @@ const ResponsiWorkspace = ({
                 <Badge variant="neutral">Markdown</Badge>
               </div>
             </div>
+            {published && (
+              <p role="status" className="border-b border-border bg-muted px-4 py-3 text-sm">
+                This summary is published. Return it to draft before editing.
+              </p>
+            )}
             {shouldCollaborate && (
               <p role="status" className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
                 {liveStatus}
@@ -364,7 +392,7 @@ const ResponsiWorkspace = ({
                   key={room ?? "local"}
                   value={content}
                   onChange={setContent}
-                  readOnly={!canSave}
+                  readOnly={readOnly}
                   provider={liveProvider}
                   collaboratorName={me?.name}
                 />
@@ -383,7 +411,7 @@ const ResponsiWorkspace = ({
               >
                 Metadata
               </h3>
-              <div className="mt-3 space-y-3">
+              <fieldset disabled={readOnly} className="mt-3 min-w-0 space-y-3">
                 <div>
                   <Label htmlFor="responsi-title" className="mb-1.5">
                     Title
@@ -400,6 +428,7 @@ const ResponsiWorkspace = ({
                     Summary type
                   </Label>
                   <Select
+                    disabled={readOnly}
                     items={[
                       { value: "Responsi", label: "Responsi" },
                       { value: "Study Club", label: "Study Club" },
@@ -425,6 +454,7 @@ const ResponsiWorkspace = ({
                     Course
                   </Label>
                   <Select
+                    disabled={readOnly}
                     items={courseOptions.map((value) => ({
                       value,
                       label: value,
@@ -450,6 +480,7 @@ const ResponsiWorkspace = ({
                     Academic period
                   </Label>
                   <Select
+                    disabled={readOnly}
                     items={periodOptions.map((value) => ({
                       value,
                       label: value,
@@ -477,6 +508,7 @@ const ResponsiWorkspace = ({
                     Exam type
                   </Label>
                   <Select
+                    disabled={readOnly}
                     items={EXAM_TYPE_OPTIONS.map((value) => ({
                       value,
                       label: value,
@@ -511,7 +543,7 @@ const ResponsiWorkspace = ({
                     onChange={(event) => setPic(event.target.value)}
                   />
                 </div>
-              </div>
+              </fieldset>
             </section>
 
             <section
@@ -601,22 +633,23 @@ const ResponsiWorkspace = ({
       {editorsOpen && (
         <ResponsiEditors
           id={activeId}
+          canSearchUsers={Boolean(me?.permissions.includes("manage_users"))}
           editors={editors ?? []}
           onClose={() => setEditorsOpen(false)}
         />
       )}
 
-      <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle>Version history</SheetTitle>
-            <SheetDescription>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Version history</DialogTitle>
+            <DialogDescription>
               Internal snapshots for review and recovery. Not shown on the
               public site.
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="mt-5 space-y-3">
+          <div className="space-y-3">
             {isLoadingVersions ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
                 Loading versions...
@@ -695,23 +728,22 @@ const ResponsiWorkspace = ({
               </p>
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
-      <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto sm:max-w-2xl"
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent
+          className="max-h-[90dvh] max-w-3xl overflow-y-auto"
         >
-          <SheetHeader>
-            <SheetTitle>Summary preview</SheetTitle>
-            <SheetDescription>
+          <DialogHeader>
+            <DialogTitle>Summary preview</DialogTitle>
+            <DialogDescription>
               How the summary reads once it is published. Preview reflects
               unsaved edits in this workspace.
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
-          <article className="mt-5 rounded-xl border border-border p-5">
+          <article className="min-w-0 rounded-xl border border-border p-3 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-xl font-semibold leading-7 text-foreground">
@@ -741,8 +773,8 @@ const ResponsiWorkspace = ({
               <ResponsiEditor value={content} readOnly />
             </Suspense>
           </article>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

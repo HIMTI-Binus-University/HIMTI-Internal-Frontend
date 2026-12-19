@@ -12,8 +12,17 @@ const mockAssignEditors = vi.hoisted(() => vi.fn());
 const mockSummaryDetails = vi.hoisted(() => vi.fn());
 
 
+const permissions = vi.hoisted(() => ["manage_education", "manage_users"]);
+
 vi.mock("@/api/auth/queries", () => ({
-  useGetMe: () => ({ data: { id: "test-user", permissions: ["manage_education"] } }),
+  useGetMe: () => ({ data: { id: "test-user", permissions } }),
+}));
+
+vi.mock("@/api/rbac/queries", () => ({
+  useGetUsers: ({ search }: { search?: string }) => ({
+    data: { data: search === "alice@example.org"
+      ? [{ id: "alice", name: "Alice", email: search }] : [] },
+  }),
 }));
 
 vi.mock("@/api/study-clubs/queries", () => ({
@@ -226,13 +235,48 @@ describe("EducationPage", () => {
     mockAssignEditors.mockResolvedValue({});
     renderPage("/education/summaries/dynamic-programming");
     fireEvent.click(screen.getByRole("button", { name: "Assign editors" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Find editors by name" }), { target: { value: "Alice" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.change(screen.getByLabelText("Search by name or email"), {
+      target: { value: "alice@example.org" },
+    });
     fireEvent.click(await screen.findByRole("button", { name: "Add Alice" }));
+    expect(screen.queryByRole("button", { name: "Add Alice" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Alice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Alice" }));
     fireEvent.click(screen.getByRole("button", { name: "Save assignments" }));
     await waitFor(() =>
       expect(mockAssignEditors).toHaveBeenCalledWith({ id: "dynamic-programming", editorIds: ["alice"] }),
     );
+  });
+
+  it("keeps education candidate selection available without directory access", async () => {
+    permissions.pop();
+    try {
+      renderPage("/education/summaries/dynamic-programming");
+      fireEvent.click(screen.getByRole("button", { name: "Assign editors" }));
+      fireEvent.change(screen.getByLabelText("Search by name"), { target: { value: "Alice" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Add Alice" }));
+      expect(screen.getByRole("button", { name: "Remove Alice" })).toBeEnabled();
+    } finally {
+      permissions.push("manage_users");
+    }
+  });
+
+  it("locks a published summary until the return to draft is confirmed", async () => {
+    mockSummaryDetails.mockReturnValue({ status: "PUBLISHED" });
+    try {
+      renderPage("/education/summaries/dynamic-programming");
+      expect(screen.getByText(/Return it to draft before editing/)).toBeVisible();
+      expect(screen.getByLabelText("Title")).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+      mockUpdateResponsi.mockResolvedValueOnce(mockUpdateResponsiSnapshot);
+      fireEvent.click(screen.getByRole("button", { name: "Return to draft" }));
+      const dialog = screen.getByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Return to draft" }));
+      expect(await screen.findByRole("button", { name: "Save draft" })).toBeEnabled();
+      expect(mockUpdateResponsi).toHaveBeenCalledWith({ id: "dynamic-programming", status: "DRAFT" });
+    } finally {
+      mockSummaryDetails.mockReset();
+    }
   });
 
   it("restores a published version after confirmation", async () => {
