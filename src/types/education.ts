@@ -140,7 +140,6 @@ export interface CourseGroup {
   name: string;
   code: string | null;
   description?: string | null;
-  semester?: number | null;
   icon?: CourseIconName | null;
   status: CourseGroupStatus;
 }
@@ -149,7 +148,6 @@ export interface CreateCourseGroupPayload {
   name: string;
   code?: string | null;
   description?: string | null;
-  semester?: number | null;
   icon?: CourseIconName | null;
 }
 
@@ -157,7 +155,6 @@ export interface UpdateCourseGroupPayload {
   name?: string;
   code?: string | null;
   description?: string | null;
-  semester?: number | null;
   icon?: CourseIconName | null;
   status?: CourseGroupStatus;
 }
