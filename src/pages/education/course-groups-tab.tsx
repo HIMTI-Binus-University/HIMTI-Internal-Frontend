@@ -92,7 +92,6 @@ const CourseGroupsTab = () => {
   const [editingCourse, setEditingCourse] = useState<CourseGroup | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  const [semester, setSemester] = useState("");
   const [description, setDescription] = useState("");
   const [icon, setIcon] = useState<CourseIconName | null>(null);
 
@@ -119,7 +118,6 @@ const CourseGroupsTab = () => {
     setEditingCourse(null);
     setName("");
     setCode("");
-    setSemester("");
     setDescription("");
     setIcon(null);
     setDialogOpen(true);
@@ -129,7 +127,6 @@ const CourseGroupsTab = () => {
     setEditingCourse(course);
     setName(course.name);
     setCode(course.code ?? "");
-    setSemester(course.semester?.toString() ?? "");
     setDescription(course.description ?? "");
     setIcon(course.icon ?? null);
     setDialogOpen(true);
@@ -140,13 +137,6 @@ const CourseGroupsTab = () => {
     const trimmedName = name.trim();
     if (!trimmedName || isSaving) return;
 
-    const courseSemester = semester ? Number(semester) : null;
-    if (courseSemester !== null &&
-        (!Number.isInteger(courseSemester) || courseSemester < 1 || courseSemester > 2147483647)) {
-      notify("Enter a positive whole number for the semester.", "error");
-      return;
-    }
-
     try {
       if (editingCourse) {
         await updateMutation.mutateAsync({
@@ -155,7 +145,6 @@ const CourseGroupsTab = () => {
           code: code.trim() || null,
           description: description.trim() || null,
           ...((icon !== null || editingCourse.icon != null) && { icon }),
-          ...((semester || editingCourse.semester != null) && { semester: courseSemester }),
         });
         notify("Course updated successfully.", "success");
       } else {
@@ -164,7 +153,6 @@ const CourseGroupsTab = () => {
           code: code.trim() || null,
           description: description.trim() || null,
           ...(icon !== null && { icon }),
-          ...(semester && { semester: courseSemester }),
         });
         setSelectedId(created.id);
         notify("Course added successfully.", "success");
@@ -392,35 +380,18 @@ const CourseGroupsTab = () => {
               />
             </div>
 
-            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="course-code" className="mb-1.5">
-                  Course code
-                </Label>
-                <Input
-                  id="course-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  placeholder="e.g. COMP6047001"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="course-semester" className="mb-1.5">
-                  Curriculum semester
-                </Label>
-                <Input
-                  id="course-semester"
-                  type="number"
-                  min={1}
-                  max={2147483647}
-                  step={1}
-                  value={semester}
-                  onChange={(event) => setSemester(event.target.value)}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground sm:col-span-2">
-                A course code and semester are required for the public site.
+            <div>
+              <Label htmlFor="course-code" className="mb-1.5">
+                Course code
+              </Label>
+              <Input
+                id="course-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                placeholder="e.g. COMP6047001"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                A course needs a name and code to appear on the public site.
               </p>
             </div>
 

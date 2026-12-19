@@ -528,16 +528,13 @@ describe("EducationPage", () => {
       target: { value: "MA-201" },
     });
 
-    fireEvent.change(screen.getByLabelText("Curriculum semester"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Add course" }));
 
-    expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: "Linear Algebra",
-        code: "MA-201",
-        semester: 2,
-      }),
-    );
+    expect(mockCreate).toHaveBeenCalledWith({
+      name: "Linear Algebra",
+      code: "MA-201",
+      description: null,
+    });
   });
 
   it("calls update course mutation when editing a course", async () => {
@@ -554,13 +551,12 @@ describe("EducationPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "algorithm-programming",
-        name: "Algorithm & Programming Advanced",
-        code: "CS-101",
-      }),
-    );
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id: "algorithm-programming",
+      name: "Algorithm & Programming Advanced",
+      code: "CS-101",
+      description: null,
+    });
   });
   it("saves responsi draft in workspace via mutation", async () => {
     renderPage();
