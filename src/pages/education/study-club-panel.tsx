@@ -2,6 +2,7 @@ import { formatCampus } from "./study-clubs";
 import { useState, type FormEvent } from "react";
 import { ExternalLink, Pencil } from "lucide-react";
 
+import { useGetRegistrationOptions } from "@/api/rbac/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,8 +42,16 @@ const CAMPUSES = [
   "fX Sudirman",
   "Bandung",
   "Malang",
+  "Medan",
   "Semarang",
 ];
+const CAMPUS_REGIONS: Record<string, string> = {
+  "Kemanggisan / Anggrek Campus": "Kemanggisan",
+  "Syahdan Campus": "Kemanggisan",
+  Kijang: "Kemanggisan",
+  JWC: "Senayan",
+  "fX Sudirman": "Senayan",
+};
 const LEGACY_CAMPUS_MAP: Record<string, string> = {
   Anggrek: "Kemanggisan / Anggrek Campus",
   Syahdan: "Syahdan Campus",
@@ -104,10 +113,9 @@ export default function StudyClubPanel({
     : "";
   const hasLegacyLocation =
     Boolean(previousLocation) && previousLocation !== "Online" && !previousCampus;
-  const [venue, setVenue] = useState<string | null>(
-    previousCampus ??
-      (hasLegacyLocation ? "legacy" : session ? "Online" : null),
-  );
+  const originalVenue = previousCampus ??
+    (hasLegacyLocation ? "legacy" : session ? "Online" : null);
+  const [venue, setVenue] = useState<string | null>(originalVenue);
   const venueOptions = [
     ...[...CAMPUSES, "Online"].map((label) => ({ value: label, label: formatCampus(label) ?? label })),
     ...(hasLegacyLocation
@@ -115,6 +123,21 @@ export default function StudyClubPanel({
       : []),
   ];
   const onCampus = venue !== null && CAMPUSES.includes(venue);
+  const options = useGetRegistrationOptions();
+  const regions = options.data?.binusRegions ?? [];
+  const [chosenRegion, setChosenRegion] = useState<string | null>();
+  const suggestedRegion = venue && onCampus
+    ? regions.find(({ name }) => name === (CAMPUS_REGIONS[venue] ?? venue))?.id
+    : null;
+  const defaultRegion = session && venue === originalVenue ? session.regionId : suggestedRegion;
+  const regionId = chosenRegion === undefined ? defaultRegion ?? null : chosenRegion;
+  const regionOptions = [
+    { value: "none", label: "Not specified" },
+    ...regions.map(({ id, name }) => ({ value: id, label: name })),
+  ];
+  if (regionId && !regions.some(({ id }) => id === regionId)) {
+    regionOptions.push({ value: regionId, label: "Keep existing region" });
+  }
 
   const validateLink = (input: HTMLInputElement, format = false) => {
     const url = normalizeEducationUrl(input.value);
@@ -185,6 +208,7 @@ export default function StudyClubPanel({
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
         location,
+        regionId,
         meetingUrl,
         registrationUrl,
         capacity,
@@ -258,6 +282,12 @@ export default function StudyClubPanel({
               <dt className="text-muted-foreground">Location</dt>
               <dd className="break-words">
                 {formatCampus(session.location) || "Online meeting"}
+              </dd>
+              <dt className="text-muted-foreground">Region</dt>
+              <dd className="break-words">
+                {session.regionId
+                  ? regions.find(({ id }) => id === session.regionId)?.name ?? session.regionId
+                  : "Not specified"}
               </dd>
               <dt className="text-muted-foreground">Lecturer / Tutor</dt>
               <dd className="break-words">
@@ -469,6 +499,36 @@ export default function StudyClubPanel({
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="session-region">Region</Label>
+                    <Select
+                      items={regionOptions}
+                      value={regionId ?? "none"}
+                      onValueChange={(value) => setChosenRegion(value === "none" ? null : value)}
+                      disabled={options.isLoading || options.isError}
+                    >
+                      <SelectTrigger id="session-region" className="h-11">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent portalContainer={panelContainer}>
+                        {regionOptions.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {options.isError ? (
+                      <p role="alert" className="text-sm text-destructive">
+                        Could not load regions.{" "}
+                        <button type="button" className="underline" onClick={() => void options.refetch()}>
+                          Retry
+                        </button>
+                      </p>
+                    ) : venue === "Online" && (
+                      <p className="text-sm text-muted-foreground">
+                        Online sessions appear in every region.
+                      </p>
+                    )}
                   </div>
                   {onCampus && (
                     <div className="space-y-2">
