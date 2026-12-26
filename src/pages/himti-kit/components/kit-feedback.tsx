@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ExternalLink } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { getSafeHttpUrl, invalidLinkMessage } from "@/utils/http-url";
 import { kitError } from "../kit-error";
 
 export function FormError({ message }: { message: string | null }) {
@@ -25,6 +26,23 @@ export function FormError({ message }: { message: string | null }) {
       <AlertCircle aria-hidden="true" className="mt-px h-4 w-4 shrink-0" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
     </div>
+  );
+}
+
+/** Opens a saved link. Older ones may hold any kind of address, so unsafe ones only show why. */
+export function KitLink({ url, label }: { url: string; label: string }) {
+  const safeUrl = getSafeHttpUrl(url);
+  if (!safeUrl) return <p className="text-xs text-muted-foreground">{invalidLinkMessage()}</p>;
+  return (
+    <a
+      href={safeUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+    >
+      <span>{label}</span>
+      <ExternalLink className="h-3 w-3" />
+    </a>
   );
 }
 

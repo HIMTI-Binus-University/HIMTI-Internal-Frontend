@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LINK_FIELD_ERROR } from "@/utils/http-url";
 import StudyClubsTab from "./study-clubs-tab";
 import {
   sessionStatus,
@@ -197,6 +198,30 @@ describe("Schedules API integration", () => {
     );
   });
 
+  it("does not open a saved link that is not http or https", () => {
+    mocks.list.mockReturnValue(
+      listResult([
+        {
+          ...session,
+          meetingUrl: "javascript:alert(1)",
+          registrationUrl: "https://example.com/register",
+        },
+      ]),
+    );
+    renderTab();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Preview Algorithm practice" }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByText("Meeting link does not lead to a valid web address."),
+    ).toBeInTheDocument();
+    expect(dialog.getAllByRole("link")).toHaveLength(1);
+    expect(
+      dialog.getByRole("link", { name: "Registration link" }),
+    ).toHaveAttribute("href", "https://example.com/register");
+  });
+
   it("creates a Responsi schedule using the selected session type", async () => {
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: "Create session" }));
@@ -265,7 +290,7 @@ describe("Schedules API integration", () => {
       target: { value: "javascript:alert(1)" },
     });
     fireEvent.submit(form);
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid URL.");
+    expect(screen.getByRole("alert")).toHaveTextContent(LINK_FIELD_ERROR);
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -282,7 +307,7 @@ describe("Schedules API integration", () => {
       fireEvent.blur(input);
       expect(input).toHaveAttribute("aria-invalid", "true");
       expect(input).toBeInvalid();
-      expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid URL.");
+      expect(screen.getByRole("alert")).toHaveTextContent(LINK_FIELD_ERROR);
       fireEvent.change(input, {
         target: { value: "example.com/session" },
       });

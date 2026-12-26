@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LINK_FIELD_ERROR } from "@/utils/http-url";
 import materialsCsv from "./__fixtures__/learning_materials.csv?raw";
 import softwareCsv from "./__fixtures__/software.csv?raw";
 import attendeesCsv from "./__fixtures__/techno_participants.sample.csv?raw";
@@ -74,7 +75,7 @@ describe("learning_materials.csv", () => {
       )
     ).toEqual({
       title: "Title is required",
-      resourceUrl: "Must be a valid http(s) link",
+      resourceUrl: LINK_FIELD_ERROR,
       coverImageUrl: "Must be a valid http(s) link",
       majors: "Unknown major: Physics",
     });
@@ -96,6 +97,12 @@ describe("software.csv", () => {
     expect(rows[0].name).toBe("Software Guidebook");
     expect(rows[0].logoUrl).toMatch(/SOFTWARE%20LIST\.png$/);
     expect(validateSoftwareRow(rows[0], noContext)).toEqual({});
+  });
+
+  it("flags a link that is not http or https", () => {
+    expect(validateSoftwareRow({ ...rows[0], downloadUrl: "javascript:alert(1)" }, noContext)).toEqual({
+      downloadUrl: LINK_FIELD_ERROR,
+    });
   });
 
   it("requires a description", () => {

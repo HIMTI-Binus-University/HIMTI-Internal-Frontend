@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LINK_FIELD_ERROR } from "@/utils/http-url";
 import materialsCsv from "../__fixtures__/learning_materials.csv?raw";
 import softwareCsv from "../__fixtures__/software.csv?raw";
 import { ResourceFormDialog } from "./resource-form-dialog";
@@ -50,7 +51,7 @@ describe("ResourceImportDialog", () => {
 
     expect(screen.getByText("Already exists, will be skipped")).toBeInTheDocument();
     expect(screen.getByText("Unknown major: Physics")).toBeInTheDocument();
-    expect(screen.getByText("Must be a valid http(s) link")).toBeInTheDocument();
+    expect(screen.getByText(LINK_FIELD_ERROR)).toBeInTheDocument();
     expect(screen.getByText("0 of 3 valid")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Row 2 Majors (; separated)"), { target: { value: "Cyber Security" } });

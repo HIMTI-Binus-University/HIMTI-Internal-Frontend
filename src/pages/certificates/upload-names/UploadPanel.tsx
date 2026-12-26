@@ -17,12 +17,34 @@ type Mode = "view" | "edit";
 
 const NAME_HEADERS = new Set(["name", "nama"]);
 
+/** Starts of files that already say how they are encoded: XLSX, XLS and UTF-16. */
+const SELF_DESCRIBING = ["PK\x03\x04", "\xd0\xcf\x11\xe0", "\xff\xfe", "\xfe\xff"];
+
+/**
+ * CSV bytes do not say which encoding they use, and SheetJS reads them as
+ * Latin-1, which breaks accented names. So decode the text first: UTF-8, or the
+ * older Windows encoding Excel uses for plain "CSV" when it is not valid UTF-8.
+ */
+const readWorkbook = (data: ArrayBuffer) => {
+  const start = String.fromCharCode(...new Uint8Array(data).subarray(0, 4));
+  if (SELF_DESCRIBING.some((mark) => start.startsWith(mark))) {
+    return XLSX.read(data, { type: "array" });
+  }
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(data);
+  }
+  return XLSX.read(text, { type: "string" });
+};
+
 /**
  * Reads the first sheet of a CSV/XLSX file as one name per line. A column
  * headed "Name"/"Nama" is used if there is one, otherwise the first column.
  */
 const readNamesFromFile = async (file: File): Promise<string[]> => {
-  const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const workbook = readWorkbook(await file.arrayBuffer());
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   if (!sheet) return [];
 
@@ -361,7 +383,7 @@ const UploadPanel = ({
           id="paste-names"
           ref={textareaRef}
           className="min-h-[160px] resize-y"
-          placeholder={`John Doe\nJad Abyanza Fauzan`}
+          placeholder={`Sample Name One\nSample Name Two`}
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">

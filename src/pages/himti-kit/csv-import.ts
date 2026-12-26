@@ -5,6 +5,7 @@ import {
   type CreateHimtiKitResourceInput,
   type CreateHimtiKitSoftwareInput,
 } from "@/types/himti-kit";
+import { getSafeHttpUrl, LINK_FIELD_ERROR } from "@/utils/http-url";
 
 // Shared CSV parsing and row validation for the HIMTI Kit import dialogs.
 
@@ -201,10 +202,13 @@ const checkKey = (value: string, label: string, ctx: ValidationContext): string 
   return undefined;
 };
 
-const checkUrl = (value: string, required: boolean): string | undefined => {
-  if (!value.trim()) return required ? "Link is required" : undefined;
-  return isHttpUrl(value) ? undefined : "Must be a valid http(s) link";
+const checkLink = (value: string): string | undefined => {
+  if (!value.trim()) return "Link is required";
+  return getSafeHttpUrl(value) ? undefined : LINK_FIELD_ERROR;
 };
+
+const checkImageUrl = (value: string): string | undefined =>
+  !value.trim() || isHttpUrl(value) ? undefined : "Must be a valid http(s) link";
 
 const compact = (errors: RowErrors): RowErrors =>
   Object.fromEntries(Object.entries(errors).filter(([, v]) => v)) as RowErrors;
@@ -213,8 +217,8 @@ export const validateResourceRow = (row: ImportRow, ctx: ValidationContext): Row
   const { majors, unknown } = splitMajors(row.majors ?? "");
   return compact({
     title: checkKey(row.title ?? "", "Title", ctx),
-    resourceUrl: checkUrl(row.resourceUrl ?? "", true),
-    coverImageUrl: checkUrl(row.coverImageUrl ?? "", false),
+    resourceUrl: checkLink(row.resourceUrl ?? ""),
+    coverImageUrl: checkImageUrl(row.coverImageUrl ?? ""),
     majors:
       unknown.length > 0
         ? `Unknown major: ${unknown.join(", ")}`
@@ -228,8 +232,8 @@ export const validateSoftwareRow = (row: ImportRow, ctx: ValidationContext): Row
   compact({
     name: checkKey(row.name ?? "", "Title", ctx),
     description: (row.description ?? "").trim() ? undefined : "Description is required",
-    downloadUrl: checkUrl(row.downloadUrl ?? "", true),
-    logoUrl: checkUrl(row.logoUrl ?? "", false),
+    downloadUrl: checkLink(row.downloadUrl ?? ""),
+    logoUrl: checkImageUrl(row.logoUrl ?? ""),
   });
 
 export const toResourceInput = (row: ImportRow): CreateHimtiKitResourceInput => ({

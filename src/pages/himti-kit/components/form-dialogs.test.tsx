@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LINK_FIELD_ERROR } from "@/utils/http-url";
 import { ResourceFormDialog } from "./resource-form-dialog";
 import { SoftwareFormDialog } from "./software-form-dialog";
 
@@ -35,8 +36,14 @@ describe("HimtiKit Form Dialogs - Download Link Validation", () => {
       // 2. Type an invalid URL missing protocol
       fireEvent.change(urlInput, { target: { value: "drive.google.com/file/123" } });
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Download link must start with http:// or https://"
+        LINK_FIELD_ERROR
       );
+
+      for (const unsafe of ["javascript:alert(1)", "https://user:password@example.com"]) {
+        fireEvent.change(urlInput, { target: { value: unsafe } });
+        expect(screen.getByRole("alert")).toHaveTextContent(LINK_FIELD_ERROR);
+      }
+      expect(handleSubmit).not.toHaveBeenCalled();
 
       // 3. Fix to a valid HTTPS URL
       fireEvent.change(urlInput, {
@@ -77,8 +84,14 @@ describe("HimtiKit Form Dialogs - Download Link Validation", () => {
       // 2. Type an invalid URL missing protocol
       fireEvent.change(urlInput, { target: { value: "code.visualstudio.com" } });
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Download URL must start with http:// or https://"
+        LINK_FIELD_ERROR
       );
+
+      for (const unsafe of ["javascript:alert(1)", "https://user:password@example.com"]) {
+        fireEvent.change(urlInput, { target: { value: unsafe } });
+        expect(screen.getByRole("alert")).toHaveTextContent(LINK_FIELD_ERROR);
+      }
+      expect(handleSubmit).not.toHaveBeenCalled();
 
       // 3. Fix to a valid HTTPS URL
       fireEvent.change(urlInput, {

@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CreateHimtiKitSoftwareInput, HimtiKitSoftware } from "@/types/himti-kit";
-import { KitConfirmDialog } from "./kit-feedback";
+import { getSafeHttpUrl } from "@/utils/http-url";
+import { KitConfirmDialog, KitLink } from "./kit-feedback";
 import { SoftwareFormDialog } from "./software-form-dialog";
 import { SoftwareImportDialog } from "./software-import-dialog";
 
@@ -167,7 +168,7 @@ export function SoftwareTab() {
                         {software.name}
                       </h3>
                       <a
-                        href={software.downloadUrl}
+                        href={getSafeHttpUrl(software.downloadUrl) ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
@@ -175,7 +176,9 @@ export function SoftwareTab() {
                         <span className="truncate max-w-[160px]">
                           {software.downloadUrl.replace(/^https?:\/\//, "")}
                         </span>
-                        <ExternalLink className="h-3 w-3 shrink-0" />
+                        {getSafeHttpUrl(software.downloadUrl) && (
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        )}
                       </a>
                     </div>
                   </div>
@@ -188,15 +191,7 @@ export function SoftwareTab() {
 
                 {/* Footer Actions */}
                 <div className="flex items-center justify-between border-t border-border bg-muted/10 p-3">
-                  <a
-                    href={software.downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                  >
-                    <span>Visit / Download</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <KitLink url={software.downloadUrl} label="Visit / Download" />
 
                   <div className="flex items-center gap-1">
                     <IconButton label={`Edit ${software.name}`} onClick={() => handleOpenEdit(software)}>
