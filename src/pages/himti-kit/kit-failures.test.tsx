@@ -56,6 +56,24 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe("saved links", () => {
+  it.each([
+    ["material", "resources", <ResourcesTab />, "Calculus", 1],
+    ["software", "software", <SoftwareTab />, "Editor", 2],
+  ])("only opens http and https links of a %s", async (_, list, tab, name, linkCount) => {
+    const [saved] = lists[list] as object[];
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { data: [saved, { ...saved, id: "x", downloadUrl: "javascript:alert(1)" }] },
+    });
+    show(tab);
+    await screen.findAllByText(name);
+
+    expect(screen.getAllByRole("link")).toHaveLength(linkCount);
+    expect(document.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(screen.getByText("This link does not lead to a valid web address.")).toBeInTheDocument();
+  });
+});
+
 describe("when the server refuses a KIT change", () => {
   it("keeps the new material in the open form", async () => {
     show(<ResourcesTab />);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ExternalLink, FileSpreadsheet, Filter, GraduationCap, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { BookOpen, FileSpreadsheet, Filter, GraduationCap, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   useCreateHimtiKitResource,
   useDeleteHimtiKitResource,
@@ -19,7 +19,7 @@ import {
   type CreateHimtiKitResourceInput,
   type HimtiKitResource,
 } from "@/types/himti-kit";
-import { KitConfirmDialog } from "./kit-feedback";
+import { KitConfirmDialog, KitLink } from "./kit-feedback";
 import { ResourceFormDialog } from "./resource-form-dialog";
 import { ResourceImportDialog } from "./resource-import-dialog";
 
@@ -351,15 +351,7 @@ export function ResourcesTab() {
 
                 {/* Footer Actions */}
                 <div className="flex items-center justify-between border-t border-border bg-muted/10 p-3">
-                  <a
-                    href={resource.resourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                  >
-                    <span>Download / Open Link</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <KitLink url={resource.resourceUrl} label="Download / Open Link" />
 
                   <div className="flex items-center gap-1">
                     <IconButton label={`Edit ${resource.title}`} onClick={() => handleOpenEdit(resource)}>

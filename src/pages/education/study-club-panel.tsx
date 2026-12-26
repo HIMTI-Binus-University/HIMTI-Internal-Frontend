@@ -30,6 +30,7 @@ import {
   type StudyClubSession,
   type StudyClubPayload,
 } from "./study-clubs";
+import { getSafeHttpUrl, invalidLinkMessage, LINK_FIELD_ERROR } from "@/utils/http-url";
 import { normalizeEducationUrl } from "./url-input";
 
 const CAMPUSES = [
@@ -142,7 +143,7 @@ export default function StudyClubPanel({
   const validateLink = (input: HTMLInputElement, format = false) => {
     const url = normalizeEducationUrl(input.value);
     if (format && url !== null) input.value = url;
-    const message = url === null ? "Enter a valid URL." : "";
+    const message = url === null ? LINK_FIELD_ERROR : "";
     input.setCustomValidity(message);
     setLinkErrors((current) => ({ ...current, [input.name]: message }));
   };
@@ -307,30 +308,25 @@ export default function StudyClubPanel({
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              {session.meetingUrl && (
-                <Button asChild variant="outline" className="min-h-11">
-                  <a
-                    href={session.meetingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Meeting link
-                    <ExternalLink aria-hidden="true" />
-                  </a>
-                </Button>
-              )}
-              {session.registrationUrl && (
-                <Button asChild variant="outline" className="min-h-11">
-                  <a
-                    href={session.registrationUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Registration link
-                    <ExternalLink aria-hidden="true" />
-                  </a>
-                </Button>
-              )}
+              {[
+                { label: "Meeting link", url: session.meetingUrl },
+                { label: "Registration link", url: session.registrationUrl },
+              ].map(({ label, url }) => {
+                if (!url) return null;
+                const safeUrl = getSafeHttpUrl(url);
+                return safeUrl ? (
+                  <Button key={label} asChild variant="outline" className="min-h-11">
+                    <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                      {label}
+                      <ExternalLink aria-hidden="true" />
+                    </a>
+                  </Button>
+                ) : (
+                  <p key={label} className="w-full text-sm text-muted-foreground">
+                    {invalidLinkMessage(label)}
+                  </p>
+                );
+              })}
             </div>
           </div>
           <div className="flex shrink-0 justify-end border-t border-border bg-card px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

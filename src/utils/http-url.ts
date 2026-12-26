@@ -57,3 +57,9 @@ export const getSafeHttpUrl = (value?: string | null): string | null => {
     return null;
   }
 };
+
+/** Shown when a link does not pass getSafeHttpUrl. */
+export const invalidLinkMessage = (label = "This link") =>
+  `${label} does not lead to a valid web address.`;
+
+export const LINK_FIELD_ERROR = `${invalidLinkMessage()} Use one that starts with http:// or https://.`;

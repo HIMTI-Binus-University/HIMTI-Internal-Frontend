@@ -15,6 +15,7 @@ import {
   type CreateHimtiKitResourceInput,
   type HimtiKitResource,
 } from "@/types/himti-kit";
+import { getSafeHttpUrl, LINK_FIELD_ERROR } from "@/utils/http-url";
 import { kitError } from "../kit-error";
 import { KitDialogDescription, KitDialogFooter } from "./kit-feedback";
 
@@ -53,18 +54,7 @@ export function ResourceFormDialog({
     if (!trimmed) {
       return "Download link is required.";
     }
-    if (!/^https?:\/\//i.test(trimmed)) {
-      return "Download link must start with http:// or https:// (e.g. https://...)";
-    }
-    try {
-      const parsed = new URL(trimmed);
-      if (!parsed.hostname || parsed.hostname.length < 3) {
-        return "Please enter a valid web address.";
-      }
-    } catch {
-      return "Please enter a valid URL.";
-    }
-    return null;
+    return getSafeHttpUrl(trimmed) ? null : LINK_FIELD_ERROR;
   };
 
   useEffect(() => {
