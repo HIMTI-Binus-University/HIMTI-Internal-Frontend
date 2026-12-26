@@ -18,6 +18,7 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { decodeCsv } from "@/utils/csv-text";
 import { kitError } from "../kit-error";
 import { FormError, KitDialogDescription, KitDialogFooter } from "./kit-feedback";
 import {
@@ -101,12 +102,12 @@ export function KitCsvImportDialog({
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
+      const text = decodeCsv(event.target?.result as ArrayBuffer);
       setCsvText(text);
       parseContent(text);
     };
     reader.onerror = () => setParseError(`Could not read ${file.name}. Try choosing it again.`);
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleRowChange = (index: number, field: string, value: string) => {

@@ -23,6 +23,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CreateHimtiKitAttendeeInput, HimtiKitAttendee } from "@/types/himti-kit";
+import { decodeCsv } from "@/utils/csv-text";
 import { importLimitError, isValidNim, parseAttendeeRows } from "../csv-import";
 import { kitError } from "../kit-error";
 import { FormError, KitDialogDescription, KitDialogFooter } from "./kit-feedback";
@@ -88,12 +89,12 @@ export function AttendeeImportDialog({
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
+      const text = decodeCsv(event.target?.result as ArrayBuffer);
       setCsvText(text);
       parseCsvContent(text);
     };
     reader.onerror = () => setParseError(`Could not read ${file.name}. Try choosing it again.`);
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleCsvTextChange = (text: string) => {
