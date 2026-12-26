@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { decodeCsv } from "@/utils/csv-text";
 import { useCertificateStore } from "../store";
 import ConfirmDialog from "../components/ConfirmDialog";
 import InlineNotice from "../components/InlineNotice";
@@ -17,26 +18,15 @@ type Mode = "view" | "edit";
 
 const NAME_HEADERS = new Set(["name", "nama"]);
 
-/** Starts of files that already say how they are encoded: XLSX, XLS and UTF-16. */
-const SELF_DESCRIBING = ["PK\x03\x04", "\xd0\xcf\x11\xe0", "\xff\xfe", "\xfe\xff"];
+/** Starts of the Excel formats: XLSX and XLS. Anything else is CSV text. */
+const EXCEL_FILE = ["PK\x03\x04", "\xd0\xcf\x11\xe0"];
 
-/**
- * CSV bytes do not say which encoding they use, and SheetJS reads them as
- * Latin-1, which breaks accented names. So decode the text first: UTF-8, or the
- * older Windows encoding Excel uses for plain "CSV" when it is not valid UTF-8.
- */
+// CSV is decoded first: SheetJS reads it as Latin-1, which breaks accented names.
 const readWorkbook = (data: ArrayBuffer) => {
   const start = String.fromCharCode(...new Uint8Array(data).subarray(0, 4));
-  if (SELF_DESCRIBING.some((mark) => start.startsWith(mark))) {
-    return XLSX.read(data, { type: "array" });
-  }
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(data);
-  } catch {
-    text = new TextDecoder("windows-1252").decode(data);
-  }
-  return XLSX.read(text, { type: "string" });
+  return EXCEL_FILE.some((mark) => start.startsWith(mark))
+    ? XLSX.read(data, { type: "array" })
+    : XLSX.read(decodeCsv(data), { type: "string" });
 };
 
 /**

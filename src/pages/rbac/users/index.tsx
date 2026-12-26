@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { withByteOrderMark } from "@/utils/csv-text";
 import {
   Popover,
   PopoverContent,
@@ -131,7 +132,7 @@ const UsersPage = () => {
       const response = await exportUsers(exportFilters);
       const disposition = response.headers["content-disposition"];
       const filename = disposition?.match(/filename="?([^";]+)"?/i)?.[1];
-      const url = URL.createObjectURL(response.data);
+      const url = URL.createObjectURL(await withByteOrderMark(response.data));
       const link = document.createElement("a");
       link.href = url;
       link.download = filename || "users.csv";

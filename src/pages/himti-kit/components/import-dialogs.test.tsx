@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LINK_FIELD_ERROR } from "@/utils/http-url";
 import materialsCsv from "../__fixtures__/learning_materials.csv?raw";
 import softwareCsv from "../__fixtures__/software.csv?raw";
+import { AttendeeImportDialog } from "./attendee-import-dialog";
 import { ResourceFormDialog } from "./resource-form-dialog";
 import { ResourceImportDialog } from "./resource-import-dialog";
 import { SoftwareImportDialog } from "./software-import-dialog";
@@ -15,6 +16,34 @@ afterEach(cleanup);
 
 const paste = (text: string) =>
   fireEvent.change(screen.getByLabelText(/Or Paste CSV Data Directly/i), { target: { value: text } });
+
+describe("CSV files from Excel", () => {
+  const link = "https://example.com/a";
+  const props = { open: true, onOpenChange: vi.fn(), onSubmit: vi.fn() };
+  const dialogs = [
+    ["attendees", <AttendeeImportDialog {...props} />, "Name,NIM\r\nJosé Müller,2600000001", "Row 1 student full name"],
+    ["materials", <ResourceImportDialog {...props} existingTitles={[]} />, `Title,Resource Link\r\nJosé Müller,${link}`, "Row 1 Title"],
+    ["software", <SoftwareImportDialog {...props} existingNames={[]} />, `Title,Resource Link\r\nJosé Müller,${link}`, "Row 1 Title"],
+  ] as const;
+  const encodings = [
+    ["UTF-8", (text: string) => new TextEncoder().encode(text)],
+    ["UTF-8 with a byte order mark", (text: string) => new TextEncoder().encode(`\uFEFF${text}`)],
+    ["older Windows", (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0))],
+  ] as const;
+
+  it.each(dialogs.flatMap((dialog) => encodings.map((encoding) => [...dialog, ...encoding] as const)))(
+    "keeps accented %s",
+    async (_, dialog, text, field, __, encode) => {
+      render(dialog);
+      const bulk = screen.queryByRole("button", { name: /Bulk Import/ });
+      if (bulk) fireEvent.click(bulk);
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [new File([encode(text)], "list.csv")] },
+      });
+      expect(await screen.findByLabelText(field)).toHaveValue("José Müller");
+    }
+  );
+});
 
 describe("ResourceImportDialog", () => {
   it("imports all 23 materials from learning_materials.csv with their majors", async () => {

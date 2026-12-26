@@ -1,6 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as XLSX from "xlsx";
+import { exportUsers } from "@/api/rbac/queries";
 import type * as UtilsModule from "@/components/Utils";
 
 import UsersPage from "./index";
@@ -141,6 +143,25 @@ describe("UsersPage", () => {
     expect(screen.getByRole("button", { name: "Export CSV" })).toHaveClass("bg-primary");
     expect(screen.getByPlaceholderText("Search by name, email, NIM, or phone"))
       .toHaveClass("placeholder:text-muted-foreground/55");
+  });
+
+  it("exports a CSV that Excel reads with accents and the right first column", async () => {
+    const createObjectURL = vi.fn<(file: Blob) => string>(() => "blob:users");
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.mocked(exportUsers).mockResolvedValue({
+      data: new Blob(['id,name\n"u1","José Müller"'], { type: "text/csv" }),
+      headers: {},
+    } as Awaited<ReturnType<typeof exportUsers>>);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    const book = XLSX.read(await createObjectURL.mock.calls[0][0].arrayBuffer(), { type: "array" });
+    expect(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])).toEqual([
+      { id: "u1", name: "José Müller" },
+    ]);
+    click.mockRestore();
   });
 
   it("searches once typing stops and keeps the table visible", () => {
