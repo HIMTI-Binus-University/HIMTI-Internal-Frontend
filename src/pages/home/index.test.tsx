@@ -9,7 +9,6 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationProvider } from "@/components/notification";
-import { publicRoutes } from "@/config/routes";
 import HomePage from ".";
 
 const auth = vi.hoisted(() => ({
@@ -19,6 +18,9 @@ const auth = vi.hoisted(() => ({
 
 const queries = vi.hoisted(() => ({ useGetMe: vi.fn() }));
 
+vi.mock("@/config/api-client", () => ({
+  default: { get: () => Promise.resolve({ data: { enabled: false } }) },
+}));
 vi.mock("@/utils/auth-client", () => ({ authClient: auth }));
 vi.mock("@/api/auth/queries", () => ({ useGetMe: queries.useGetMe }));
 
@@ -40,29 +42,19 @@ describe("HomePage authentication action", () => {
     queries.useGetMe.mockReturnValue({ data: undefined, isLoading: false });
   });
 
-  it("says what this is, how to get in and which tools exist when signed out", () => {
+  it("welcomes a signed-out visitor and lets them log in", () => {
     auth.useSession.mockReturnValue({ data: null, isPending: false });
 
     renderPage();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Your way in to HIMTI’s internal tools.",
+      "Welcome to HIMTI Internal Tools",
     );
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
-      "href",
-      "/login",
-    );
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
-    expect(
-      screen.getAllByRole("heading", { level: 3 }).map((tool) => tool.textContent),
-    ).toEqual(
-      publicRoutes.filter((route) => route.group).map((route) => route.title),
-    );
-    // Tools are not links until someone is signed in.
-    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("greets a signed-in user and links only to their tools", () => {
+  it("lets a signed-in user open their workspace", () => {
     auth.useSession.mockReturnValue({
       data: { user: { id: "user-1", name: "Alya Contoh", email: "alya@example.test" } },
       isPending: false,
@@ -74,19 +66,15 @@ describe("HomePage authentication action", () => {
 
     renderPage();
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Welcome back, Alya.",
-    );
-    expect(screen.getByText("You are logged in as alya@example.test.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Welcome, Alya");
+    expect(screen.getByText("Logged in as alya@example.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open workspace" })).toHaveAttribute(
       "href",
       "/login",
     );
-    expect(screen.getByRole("link", { name: "Events" })).toHaveAttribute(
-      "href",
-      "/events",
-    );
-    expect(screen.queryByText("Elections")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Google" }),
+    ).not.toBeInTheDocument();
   });
 
   it("sends an unregistered user to finish registration", () => {
@@ -105,10 +93,10 @@ describe("HomePage authentication action", () => {
       "href",
       "/login",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("offers help when the account has no tools", () => {
+  it("tells someone without a role what to do next", () => {
+    const refetch = vi.fn();
     auth.useSession.mockReturnValue({
       data: { user: { id: "user-1" } },
       isPending: false,
@@ -116,6 +104,7 @@ describe("HomePage authentication action", () => {
     queries.useGetMe.mockReturnValue({
       data: { ...registered, permissions: [], roles: [] },
       isLoading: false,
+      refetch,
     });
 
     renderPage();
@@ -124,6 +113,9 @@ describe("HomePage authentication action", () => {
     expect(
       screen.getByRole("link", { name: "Contact the administrator" }),
     ).toHaveAttribute("href", "https://wa.me/6285716303865");
+    expect(screen.queryByRole("link", { name: "Open workspace" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 
   it("signs out an authenticated user", async () => {
@@ -176,17 +168,14 @@ describe("HomePage authentication action", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Session is locked");
   });
 
-  it("does not show an auth action during the first session check only", () => {
+  it("blocks signing in during the first session check only", () => {
     auth.useSession.mockReturnValue({ data: null, isPending: true });
 
     const { rerender } = renderPage();
 
-    expect(
-      screen.getByRole("button", { name: "Checking session..." }),
-    ).toBeDisabled();
-    expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Checking session..." })).toBeDisabled();
 
-    // Returning to the tab checks again, which must not take the link away.
+    // Returning to the tab checks again, which must not take the button away.
     for (const isPending of [false, true]) {
       auth.useSession.mockReturnValue({ data: null, isPending });
       rerender(
@@ -194,7 +183,7 @@ describe("HomePage authentication action", () => {
           <HomePage />
         </MemoryRouter>,
       );
-      expect(screen.getByRole("link", { name: "Log in" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
     }
   });
 });

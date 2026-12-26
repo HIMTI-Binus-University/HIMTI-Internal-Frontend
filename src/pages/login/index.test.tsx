@@ -39,15 +39,14 @@ describe("LoginPage content", () => {
   it("renders the sign-in content and navigation", async () => {
     renderPage();
 
-    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute(
-      "href",
-      "/",
-    );
+    expect(
+      screen.getByRole("link", { name: "HIMTI BINUS Internal Tools" }),
+    ).toHaveAttribute("href", "/");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Log in to HIMTI Internal Tools",
+      "Welcome to HIMTI Internal Tools",
     );
     expect(
-      screen.getByText("Use your authorized HIMTI Google account."),
+      screen.getByText("Log in with your authorized HIMTI Google account."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
     expect(
