@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Plus, UserRound } from "lucide-react";
+import { BriefcaseBusiness, FolderPlus, UserRound } from "lucide-react";
 
 import { useCreateWorkspace } from "@/api/link-workspaces/queries";
 import { Button } from "@/components/ui/button";
@@ -123,10 +123,11 @@ export function WorkspaceSwitcher({
         type="button"
         variant="outline"
         size="sm"
+        className="max-sm:flex-none"
         disabled={isLoading}
         onClick={() => setOpen(true)}
       >
-        <Plus /> <span className="max-sm:sr-only">Create workspace</span>
+        <FolderPlus /> <span className="max-sm:sr-only">Create workspace</span>
       </Button>
 
       <Dialog open={open} onOpenChange={(next) => !next && close()}>

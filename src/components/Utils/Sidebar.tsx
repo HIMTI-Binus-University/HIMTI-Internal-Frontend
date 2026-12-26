@@ -149,7 +149,9 @@ const Sidebar = ({
       <aside
         id={id}
         aria-label="HIMTI Internal Tools sidebar"
-        {...(isOpen && !isDesktop ? { role: "dialog", "aria-modal": true } : {})}
+        {...(isOpen && !isDesktop
+          ? { role: "dialog", "aria-modal": true }
+          : {})}
         data-open={isOpen}
         className="dashboard-sidebar fixed left-0 top-0 z-40 h-[100dvh] shrink-0 bg-brand-primary-1 font-sans text-white"
         onKeyDown={(event) => {
@@ -163,38 +165,58 @@ const Sidebar = ({
           }
         }}
       >
-        <div className="flex h-full flex-col overflow-hidden">
-          <div className="sidebar-header flex shrink-0 items-center justify-between">
-            <div className="sidebar-brand flex min-w-0 items-center gap-3 overflow-hidden">
-              <img
-                data-himti-brand-target
-                src="/logo-himti.png"
-                alt=""
-                width={36}
-                height={42}
-                className="h-[42px] w-9 shrink-0 object-contain brightness-0 invert"
-              />
-              <div className="sidebar-label flex flex-col">
-                <span className="text-base font-bold leading-5">
-                  HIMTI BINUS
-                </span>
-                <span className="text-sm font-medium leading-5 text-white/70">
-                  Internal Tools
-                </span>
+        <Tooltip.Provider delay={200}>
+          <div className="flex h-full flex-col overflow-hidden">
+            <div className="sidebar-header flex shrink-0 items-center justify-between">
+              <div className="sidebar-brand flex min-w-0 items-center gap-3 overflow-hidden">
+                <img
+                  data-himti-brand-target
+                  src="/logo-himti.png"
+                  alt=""
+                  width={36}
+                  height={42}
+                  className="h-[42px] w-9 shrink-0 object-contain brightness-0 invert"
+                />
+                <div className="sidebar-label flex flex-col">
+                  <span className="text-base font-bold leading-5">
+                    HIMTI BINUS
+                  </span>
+                  <span className="text-sm font-medium leading-5 text-white/70">
+                    Internal Tools
+                  </span>
+                </div>
               </div>
+              <SidebarTooltip
+                label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                disabled={!isDesktop}
+              >
+                <Tooltip.Trigger
+                  aria-label={
+                    isCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                  }
+                  aria-expanded={!isCollapsed}
+                  aria-controls={id}
+                  onClick={onToggle}
+                  className={`sidebar-toggle group inline-flex size-11 items-center justify-center rounded-lg max-lg:hidden ${idleRowClass}`}
+                >
+                  {isCollapsed ? (
+                    <PanelLeftOpen {...rowIconProps} />
+                  ) : (
+                    <PanelLeftClose {...rowIconProps} />
+                  )}
+                </Tooltip.Trigger>
+              </SidebarTooltip>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={onClose}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 lg:hidden"
+                aria-label="Close navigation"
+              >
+                <X aria-hidden="true" size={20} strokeWidth={1.75} />
+              </button>
             </div>
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={onClose}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 lg:hidden"
-              aria-label="Close navigation"
-            >
-              <X aria-hidden="true" size={20} strokeWidth={1.75} />
-            </button>
-          </div>
 
-          <Tooltip.Provider delay={200}>
             <nav
               ref={navRef}
               className="sidebar-nav min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
@@ -237,26 +259,6 @@ const Sidebar = ({
             </nav>
 
             <div className="sidebar-footer flex shrink-0 flex-col border-t border-white/20">
-              <SidebarTooltip
-                label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                disabled={!isDesktop || !isCollapsed}
-              >
-                <Tooltip.Trigger
-                  aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  aria-expanded={!isCollapsed}
-                  aria-controls={id}
-                  onClick={onToggle}
-                  className={`${rowClass} ${idleRowClass} mb-2 max-lg:hidden`}
-                >
-                  {isCollapsed ? (
-                    <PanelLeftOpen {...rowIconProps} />
-                  ) : (
-                    <PanelLeftClose {...rowIconProps} />
-                  )}
-                  <span className="sidebar-label">Collapse</span>
-                </Tooltip.Trigger>
-              </SidebarTooltip>
-
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -332,8 +334,8 @@ const Sidebar = ({
                 </p>
               </div>
             </div>
-          </Tooltip.Provider>
-        </div>
+          </div>
+        </Tooltip.Provider>
       </aside>
     </>
   );

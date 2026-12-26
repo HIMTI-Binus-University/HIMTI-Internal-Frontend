@@ -55,6 +55,7 @@ const PageLayout = ({
   const navigationType = useNavigationType();
   const breadcrumbs =
     customBreadcrumbs ?? getBreadcrumbs(location.pathname, title);
+  const sectionGroup = findSection(location.pathname)?.group;
   const parentPath =
     getBreadcrumbParentPath(location.pathname) ??
     backTo ??
@@ -185,81 +186,71 @@ const PageLayout = ({
           fullHeight ? "lg:flex lg:min-h-0 lg:flex-col" : ""
         }`}
       >
-        <div className="page-bar shrink-0">
-          <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 text-card-foreground sm:px-4">
-            <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
-              <button
-                type="button"
-                aria-label="Go back"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
-                disabled={!parentPath}
-                onClick={() => parentPath && navigate(parentPath)}
-              >
-                <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
-              </button>
+        <header className="page-top flex shrink-0 flex-wrap items-center justify-between gap-3 text-card-foreground lg:min-h-14 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:px-4 lg:py-2">
+          <div className="page-title-bar flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2">
+            <button
+              ref={mobileToggleRef}
+              type="button"
+              aria-label="Open navigation"
+              aria-controls={sidebarId}
+              aria-expanded={sidebarOpen}
+              className={`page-menu-button size-11 text-foreground lg:hidden ${barButtonClass}`}
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu aria-hidden="true" className="size-[22px] stroke-[1.75]" />
+            </button>
 
-              <button
-                ref={mobileToggleRef}
-                type="button"
-                aria-label="Open navigation"
-                aria-controls={sidebarId}
-                aria-expanded={sidebarOpen}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-                onClick={() => setSidebarOpen(true)}
-              >
-                <Menu aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
-              </button>
+            <button
+              type="button"
+              aria-label="Go back"
+              className={`size-11 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40 max-lg:disabled:hidden lg:size-10 ${barButtonClass}`}
+              disabled={!parentPath}
+              onClick={() => parentPath && navigate(parentPath)}
+            >
+              <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
+            </button>
 
-              <img
-                data-himti-brand-target
-                src="/logo-himti.png"
-                width={32}
-                height={32}
-                alt=""
-                className="size-8 shrink-0 object-contain lg:hidden"
-              />
+            <nav aria-label="Breadcrumb" className="min-w-0">
+              <ol className="flex min-w-0 items-center gap-1 text-sm leading-5 max-sm:flex-col max-sm:items-start max-sm:gap-0">
+                {breadcrumbs.map((crumb, index) => {
+                  const isCurrent = index === breadcrumbs.length - 1;
+                  // Phones stack the page under its parent, and leave out the
+                  // sidebar group because it is not a page.
+                  const isPhoneHidden =
+                    !isCurrent &&
+                    (index < breadcrumbs.length - 2 || crumb === sectionGroup);
 
-              <div className="min-w-0">
-                <nav aria-label="Breadcrumb">
-                  <ol className="flex min-w-0 items-center gap-1 text-sm leading-5 max-sm:flex-col max-sm:items-start max-sm:gap-0">
-                    {breadcrumbs.map((crumb, index) => {
-                      const isCurrent = index === breadcrumbs.length - 1;
-                      // Phones stack the last two levels, so neither is squeezed.
-                      const isPhoneHidden = index < breadcrumbs.length - 2;
+                  return (
+                    <li
+                      key={`${crumb}-${index}`}
+                      className={`flex min-w-0 max-w-full items-center gap-1 ${
+                        isPhoneHidden ? "max-sm:hidden" : ""
+                      }`}
+                    >
+                      {index > 0 && (
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75] max-sm:hidden"
+                        />
+                      )}
+                      {isCurrent ? (
+                        <h1 className="min-w-0 font-semibold text-foreground max-sm:line-clamp-2 max-sm:text-base max-sm:leading-5 max-sm:[overflow-wrap:anywhere] sm:truncate">
+                          {crumb}
+                        </h1>
+                      ) : (
+                        <span className="min-w-0 truncate text-muted-foreground max-sm:text-xs">
+                          {crumb}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          </div>
 
-                      return (
-                        <li
-                          key={`${crumb}-${index}`}
-                          className={`flex min-w-0 max-w-full items-center gap-1 ${
-                            isPhoneHidden ? "max-sm:hidden" : ""
-                          }`}
-                        >
-                          {index > 0 && (
-                            <ChevronRight
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75] max-sm:hidden"
-                            />
-                          )}
-                          {isCurrent ? (
-                            <h1 className="min-w-0 text-sm font-semibold text-foreground max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate">
-                              {crumb}
-                            </h1>
-                          ) : (
-                            <span className="min-w-0 truncate text-muted-foreground max-sm:text-xs">
-                              {crumb}
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </nav>
-              </div>
-            </div>
-
-            {actions && <div className="shrink-0">{actions}</div>}
-          </header>
-        </div>
+          {actions && <div className="page-actions shrink-0">{actions}</div>}
+        </header>
 
         <div
           ref={contentRef}
@@ -273,6 +264,9 @@ const PageLayout = ({
     </div>
   );
 };
+
+const barButtonClass =
+  "inline-flex shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const findSection = (pathname: string) =>
   publicRoutes

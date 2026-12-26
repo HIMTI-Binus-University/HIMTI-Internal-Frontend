@@ -162,9 +162,7 @@ const UsersPage = () => {
        actions={
         <Button size="sm" onClick={handleExport} disabled={exporting}>
           <Download />
-          <span className="max-sm:sr-only">
-            {exporting ? "Exporting..." : "Export CSV"}
-          </span>
+          {exporting ? "Exporting..." : "Export CSV"}
         </Button>
       }
     >

@@ -150,7 +150,38 @@
 
   /* The top padding centers the logo on the page's top bar. */
   .sidebar-header {
+    position: relative;
     padding-block: 32px 12px;
+  }
+
+  .sidebar-header::after {
+    position: absolute;
+    inset: auto var(--sidebar-gutter) 0;
+    height: 1px;
+    background: rgb(255 255 255 / 20%);
+    opacity: 0;
+    transition: opacity 150ms var(--sidebar-ease);
+    content: "";
+  }
+
+  /* Beside the logo when expanded, under it when collapsed. It moves around the
+     logo: down before it slides in, and out before it moves back up. */
+  .sidebar-toggle {
+    position: absolute;
+    top: 31px;
+    left: calc(var(--sidebar-width) - var(--sidebar-gutter) - 44px);
+    transition:
+      left var(--sidebar-duration) var(--sidebar-ease),
+      top 140ms var(--sidebar-ease) 100ms,
+      background-color 150ms,
+      color 150ms;
+  }
+
+  .sidebar-nav-group:first-child .sidebar-group-heading {
+    height: 17px;
+    transition:
+      height var(--sidebar-duration) var(--sidebar-ease),
+      margin var(--sidebar-duration) var(--sidebar-ease);
   }
 
   .dashboard-sidebar {
@@ -210,6 +241,22 @@
     transition: max-height var(--sidebar-duration) var(--sidebar-ease);
   }
 
+  [data-sidebar-collapsed="true"] .sidebar-header {
+    padding-bottom: 60px;
+  }
+
+  [data-sidebar-collapsed="true"] .sidebar-toggle {
+    top: 82px;
+    transition-delay: 0s;
+  }
+
+  [data-sidebar-collapsed="true"]
+    .sidebar-nav-group:first-child
+    .sidebar-group-heading {
+    height: 0;
+    margin: 0;
+  }
+
   [data-sidebar-collapsed="true"] .sidebar-brand {
     padding-inline: 4px;
   }
@@ -229,6 +276,7 @@
     transition-delay: 0s, 0s, 150ms;
   }
 
+  [data-sidebar-collapsed="true"] .sidebar-header::after,
   [data-sidebar-collapsed="true"]
     .sidebar-nav-group:not(:first-child)
     .sidebar-group-heading::after {
@@ -244,43 +292,84 @@
 @media (prefers-reduced-motion: reduce) {
   .dashboard-sidebar[data-open="false"],
   .sidebar-overlay[data-open="false"],
+  .sidebar-toggle,
   [data-sidebar-collapsed] .sidebar-label,
   [data-sidebar-collapsed] .sidebar-group-heading::after {
     transition-delay: 0s;
   }
 }
 
-.page-bar {
+.page-top {
   margin-bottom: 24px;
+}
+
+@media (width < 1024px) {
+  .page-top {
+    margin: -24px -24px 24px;
+    padding: 6px 24px;
+    border-bottom: 1px solid hsl(var(--border));
+    background: hsl(var(--card));
+  }
+
+  .page-title-bar {
+    min-height: 44px;
+  }
+
+  /* Lines the menu icon up with the page's content. */
+  .page-menu-button {
+    margin-left: -11px;
+  }
+}
+
+/* Phones keep only the title in the bar and give the page's buttons their own
+   row under it, which scrolls away with the page. */
+@media (width < 640px) {
+  header.page-top {
+    display: contents;
+  }
+
+  .page-title-bar {
+    min-height: 57px;
+    margin: -16px -16px 16px;
+    padding: 6px 16px;
+    border-bottom: 1px solid hsl(var(--border));
+    background: hsl(var(--card));
+  }
+
+  .page-actions {
+    margin-bottom: 16px;
+  }
+
+  :where(.page-actions > *) {
+    width: 100%;
+  }
+
+  :where(.page-actions > div > :is(a, button)) {
+    flex: 1 1 auto;
+  }
+
+  .page-actions :is(a, button) {
+    min-height: 40px;
+  }
 }
 
 /* The menu button stays in reach on phones and tablets. Landscape phones are
    too short to give up the space. */
 @media (width < 1024px) and (min-height: 500px) {
   .dashboard-layout {
-    --page-bar-height: 74px;
+    --page-bar-height: 57px;
   }
 
-  .page-bar {
+  .page-top,
+  .page-title-bar {
     position: sticky;
-    top: -8px;
+    top: 0;
     z-index: 20;
-    margin: -16px -16px 16px;
-    padding: 16px 16px 8px;
-    background: hsl(var(--background));
   }
 
   /* Keeps focused fields clear of the bar. Scroll padding would also cover the
      bar itself, and focusing the menu button would send the page to the top. */
-  .page-bar ~ * :is(a, button, input, select, textarea, [tabindex]) {
-    scroll-margin-top: 82px;
-  }
-}
-
-@media (640px <= width < 1024px) and (min-height: 500px) {
-  .page-bar {
-    top: -16px;
-    margin: -24px -24px 16px;
-    padding: 24px 24px 8px;
+  .page-top ~ * :is(a, button, input, select, textarea, [tabindex]) {
+    scroll-margin-top: 65px;
   }
 }
