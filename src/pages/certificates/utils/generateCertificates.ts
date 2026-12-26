@@ -11,7 +11,7 @@ import {
   type FitResult,
 } from "./fitName";
 import { findChangedArea } from "./changedArea";
-import { encodeOpaquePng } from "./opaquePng";
+import { encodeOpaquePng, storeOpaquePngs } from "./opaquePng";
 
 export type CertificateFormat = "png-zip" | "pdf-zip" | "pdf-multi";
 
@@ -172,12 +172,14 @@ const renderAll = async (
 };
 
 const createPdf = (template: CertificateTemplate) =>
-  new jsPDF({
-    orientation: template.width > template.height ? "landscape" : "portrait",
-    unit: "px",
-    format: [template.width, template.height],
-    compress: true,
-  });
+  storeOpaquePngs(
+    new jsPDF({
+      orientation: template.width > template.height ? "landscape" : "portrait",
+      unit: "px",
+      format: [template.width, template.height],
+      compress: true,
+    }),
+  );
 
 /**
  * Prepares PDF pages for one template. Certificates only differ where the name

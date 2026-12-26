@@ -26,7 +26,7 @@ attendance. Authenticated event workflows require the running backend.
 ## Stack
 
 - Node.js `22.22.2` and npm `10.9.7`
-- React 18, TypeScript, Vite 5
+- React 18, TypeScript, Vite 6
 - React Router and TanStack Query
 - Axios and Better Auth
 - Tailwind CSS, Radix UI, Base UI, and GSAP

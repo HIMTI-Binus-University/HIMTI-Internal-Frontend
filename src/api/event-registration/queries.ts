@@ -82,7 +82,7 @@ export const useEventAttendance = (
 export const useCheckInEventTicket = (eventId: string) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { credential: string } | { ticketId: string }) =>
+    mutationFn: async (body: { credential: string } | { ticketId: string }) =>
       "credential" in body
         ? apiClient.post(
             `/api/internal/events/${encodeURIComponent(eventId)}/tickets/check-in`,
