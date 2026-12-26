@@ -3,6 +3,9 @@
   --sidebar-width: min(var(--sidebar-expanded-width), calc(100vw - 2rem));
   --sidebar-gutter: 20px;
   --sidebar-nav-inset: 16px;
+  --sidebar-group-gap: 20px;
+  --sidebar-link-gap: 4px;
+  --page-bar-height: 0px;
   --sidebar-duration: 310ms;
   --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -12,7 +15,7 @@
 }
 
 .sidebar-header {
-  padding: 20px var(--sidebar-gutter) 16px;
+  padding: 20px var(--sidebar-gutter) 8px;
 }
 
 /* The fade matches the padding, so it only touches links that scroll past. */
@@ -24,27 +27,54 @@
     black var(--sidebar-nav-inset) calc(100% - var(--sidebar-nav-inset)),
     transparent
   );
+  margin-bottom: 8px;
   scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 28%) transparent;
+}
+
+/* The standard properties draw arrow buttons on Windows, so browsers that
+   support it get a slim bar without them. */
+@supports selector(::-webkit-scrollbar) {
+  .sidebar-nav {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .sidebar-nav::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .sidebar-nav::-webkit-scrollbar-track {
+    margin-block: var(--sidebar-nav-inset);
+    background: transparent;
+  }
+
+  .sidebar-nav::-webkit-scrollbar-thumb {
+    border: 0;
+    background: rgb(255 255 255 / 28%);
+  }
+
+  .sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgb(255 255 255 / 44%);
+  }
 }
 
 /* A fixed width keeps the links aligned when a scrollbar appears beside them. */
 .sidebar-nav-list {
   width: calc(var(--sidebar-width) - 2 * var(--sidebar-gutter));
-  gap: 20px;
+  gap: var(--sidebar-group-gap);
 }
 
 .sidebar-nav-group {
-  gap: 4px;
+  gap: var(--sidebar-link-gap);
 }
 
 .sidebar-footer {
-  padding: 16px var(--sidebar-gutter) 20px;
+  margin-inline: var(--sidebar-gutter);
+  padding-block: 12px 20px;
 }
 
-.sidebar-brand {
-  padding-inline: 4px;
-}
-
+.sidebar-brand,
 .sidebar-link,
 .sidebar-profile {
   padding-inline: 12px;
@@ -57,21 +87,19 @@
   white-space: nowrap;
 }
 
-@media (max-height: 700px) {
+@media (max-height: 700px), (min-width: 1024px) and (max-height: 820px) {
   .sidebar-header {
     padding-block: 12px 8px;
   }
 
   .dashboard-layout {
-    --sidebar-nav-inset: 8px;
+    --sidebar-nav-inset: 12px;
+    --sidebar-group-gap: 12px;
+    --sidebar-link-gap: 0px;
   }
 
-  .sidebar-nav-list {
-    gap: 12px;
-  }
-
-  .sidebar-nav-group {
-    gap: 0;
+  .sidebar-nav {
+    margin-bottom: 4px;
   }
 
   .sidebar-footer {
@@ -114,6 +142,17 @@
     --sidebar-gutter: 14px;
   }
 
+  .dashboard-layout {
+    --sidebar-nav-inset: 16px;
+    padding-left: var(--sidebar-width);
+    transition: padding-left var(--sidebar-duration) var(--sidebar-ease);
+  }
+
+  /* The top padding centers the logo on the page's top bar. */
+  .sidebar-header {
+    padding-block: 32px 12px;
+  }
+
   .dashboard-sidebar {
     transition: width var(--sidebar-duration) var(--sidebar-ease);
   }
@@ -128,13 +167,11 @@
   .sidebar-nav,
   .sidebar-nav-list,
   .sidebar-footer,
-  .sidebar-brand,
-  .sidebar-logo,
-  .sidebar-toggle-chevron {
+  .sidebar-brand {
     transition:
       width var(--sidebar-duration) var(--sidebar-ease),
-      padding var(--sidebar-duration) var(--sidebar-ease),
-      transform var(--sidebar-duration) var(--sidebar-ease);
+      margin var(--sidebar-duration) var(--sidebar-ease),
+      padding var(--sidebar-duration) var(--sidebar-ease);
   }
 
   .sidebar-link,
@@ -156,9 +193,11 @@
     position: relative;
   }
 
+  /* Halfway between the last link of one group and the first of the next. */
   .sidebar-group-heading::after {
     position: absolute;
-    inset: 50% 6px auto;
+    inset: calc((21px + var(--sidebar-link-gap) - var(--sidebar-group-gap)) / 2)
+      0 auto;
     height: 1px;
     background: rgb(255 255 255 / 20%);
     opacity: 0;
@@ -172,12 +211,7 @@
   }
 
   [data-sidebar-collapsed="true"] .sidebar-brand {
-    padding-inline: 6px;
-  }
-
-  /* The smaller logo clears the toggle on the sidebar edge. */
-  [data-sidebar-collapsed="true"] .sidebar-logo {
-    width: 32px;
+    padding-inline: 4px;
   }
 
   [data-sidebar-collapsed="true"] .sidebar-link {
@@ -188,10 +222,6 @@
     padding: 4px;
   }
 
-  [data-sidebar-collapsed="true"] .sidebar-toggle-chevron {
-    transform: rotate(180deg);
-  }
-
   [data-sidebar-collapsed="true"] .sidebar-label {
     visibility: hidden;
     opacity: 0;
@@ -199,7 +229,9 @@
     transition-delay: 0s, 0s, 150ms;
   }
 
-  [data-sidebar-collapsed="true"] .sidebar-group-heading::after {
+  [data-sidebar-collapsed="true"]
+    .sidebar-nav-group:not(:first-child)
+    .sidebar-group-heading::after {
     opacity: 1;
     transition-delay: 100ms;
   }
@@ -215,5 +247,40 @@
   [data-sidebar-collapsed] .sidebar-label,
   [data-sidebar-collapsed] .sidebar-group-heading::after {
     transition-delay: 0s;
+  }
+}
+
+.page-bar {
+  margin-bottom: 24px;
+}
+
+/* The menu button stays in reach on phones and tablets. Landscape phones are
+   too short to give up the space. */
+@media (width < 1024px) and (min-height: 500px) {
+  .dashboard-layout {
+    --page-bar-height: 74px;
+  }
+
+  .page-bar {
+    position: sticky;
+    top: -8px;
+    z-index: 20;
+    margin: -16px -16px 16px;
+    padding: 16px 16px 8px;
+    background: hsl(var(--background));
+  }
+
+  /* Keeps focused fields clear of the bar. Scroll padding would also cover the
+     bar itself, and focusing the menu button would send the page to the top. */
+  .page-bar ~ * :is(a, button, input, select, textarea, [tabindex]) {
+    scroll-margin-top: 82px;
+  }
+}
+
+@media (640px <= width < 1024px) and (min-height: 500px) {
+  .page-bar {
+    top: -16px;
+    margin: -24px -24px 16px;
+    padding: 24px 24px 8px;
   }
 }

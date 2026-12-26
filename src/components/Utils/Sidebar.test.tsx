@@ -112,6 +112,24 @@ describe("Sidebar", () => {
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
+  it("keeps the collapse button and account outside the scrolling links", () => {
+    renderApp();
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    const collapse = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(nav).not.toContainElement(collapse);
+    expect(nav).not.toContainElement(
+      screen.getByRole("button", { name: "Account menu, Raka Contoh" }),
+    );
+
+    fireEvent.click(collapse);
+    const expand = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(expand);
+    expect(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("closes the phone drawer with Escape and returns focus to the menu button", () => {
     setDesktop(false);
     renderApp();

@@ -185,81 +185,81 @@ const PageLayout = ({
           fullHeight ? "lg:flex lg:min-h-0 lg:flex-col" : ""
         }`}
       >
-        <header
-          className="relative mb-6 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/70 px-3 py-2 text-card-foreground sm:px-4"
-        >
-          <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
-            <button
-              type="button"
-              aria-label="Go back"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
-              disabled={!parentPath}
-              onClick={() => parentPath && navigate(parentPath)}
-            >
-              <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
-            </button>
+        <div className="page-bar shrink-0">
+          <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 text-card-foreground sm:px-4">
+            <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
+              <button
+                type="button"
+                aria-label="Go back"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+                disabled={!parentPath}
+                onClick={() => parentPath && navigate(parentPath)}
+              >
+                <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
+              </button>
 
-            <button
-              ref={mobileToggleRef}
-              type="button"
-              aria-label="Open navigation"
-              aria-controls={sidebarId}
-              aria-expanded={sidebarOpen}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
-            </button>
+              <button
+                ref={mobileToggleRef}
+                type="button"
+                aria-label="Open navigation"
+                aria-controls={sidebarId}
+                aria-expanded={sidebarOpen}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <Menu aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
+              </button>
 
-            <img
-              data-himti-brand-target
-              src="/logo-himti.png"
-              width={32}
-              height={32}
-              alt=""
-              className="size-8 shrink-0 object-contain lg:hidden"
-            />
+              <img
+                data-himti-brand-target
+                src="/logo-himti.png"
+                width={32}
+                height={32}
+                alt=""
+                className="size-8 shrink-0 object-contain lg:hidden"
+              />
 
-            <div className="min-w-0">
-              <nav aria-label="Breadcrumb">
-                <ol className="flex min-w-0 items-center gap-1 text-sm leading-5 max-sm:flex-col max-sm:items-start max-sm:gap-0">
-                  {breadcrumbs.map((crumb, index) => {
-                    const isCurrent = index === breadcrumbs.length - 1;
-                    // Phones stack the last two levels, so neither is squeezed.
-                    const isPhoneHidden = index < breadcrumbs.length - 2;
+              <div className="min-w-0">
+                <nav aria-label="Breadcrumb">
+                  <ol className="flex min-w-0 items-center gap-1 text-sm leading-5 max-sm:flex-col max-sm:items-start max-sm:gap-0">
+                    {breadcrumbs.map((crumb, index) => {
+                      const isCurrent = index === breadcrumbs.length - 1;
+                      // Phones stack the last two levels, so neither is squeezed.
+                      const isPhoneHidden = index < breadcrumbs.length - 2;
 
-                    return (
-                      <li
-                        key={`${crumb}-${index}`}
-                        className={`flex min-w-0 max-w-full items-center gap-1 ${
-                          isPhoneHidden ? "max-sm:hidden" : ""
-                        }`}
-                      >
-                        {index > 0 && (
-                          <ChevronRight
-                            aria-hidden="true"
-                            className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75] max-sm:hidden"
-                          />
-                        )}
-                        {isCurrent ? (
-                          <h1 className="min-w-0 text-sm font-semibold text-foreground max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate">
-                            {crumb}
-                          </h1>
-                        ) : (
-                          <span className="min-w-0 truncate text-muted-foreground max-sm:text-xs">
-                            {crumb}
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </nav>
+                      return (
+                        <li
+                          key={`${crumb}-${index}`}
+                          className={`flex min-w-0 max-w-full items-center gap-1 ${
+                            isPhoneHidden ? "max-sm:hidden" : ""
+                          }`}
+                        >
+                          {index > 0 && (
+                            <ChevronRight
+                              aria-hidden="true"
+                              className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75] max-sm:hidden"
+                            />
+                          )}
+                          {isCurrent ? (
+                            <h1 className="min-w-0 text-sm font-semibold text-foreground max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate">
+                              {crumb}
+                            </h1>
+                          ) : (
+                            <span className="min-w-0 truncate text-muted-foreground max-sm:text-xs">
+                              {crumb}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </nav>
+              </div>
             </div>
-          </div>
 
-          {actions && <div className="shrink-0">{actions}</div>}
-        </header>
+            {actions && <div className="shrink-0">{actions}</div>}
+          </header>
+        </div>
 
         <div
           ref={contentRef}

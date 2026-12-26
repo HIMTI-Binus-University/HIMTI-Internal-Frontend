@@ -254,7 +254,7 @@ export const publicRoutes: Route[] = [
     isEnabled: true,
     isProtected: true,
     requiredPermission: "manage_permissions",
-    group: "RBAC",
+    group: "Access",
   },
   {
     key: "router-rbac-user-detail",
@@ -275,7 +275,7 @@ export const publicRoutes: Route[] = [
     isEnabled: true,
     isProtected: true,
     requiredPermission: "manage_roles",
-    group: "RBAC",
+    group: "Access",
   },
   {
     key: "router-rbac-users",
@@ -286,7 +286,7 @@ export const publicRoutes: Route[] = [
     isEnabled: true,
     isProtected: true,
     requiredPermission: "manage_users",
-    group: "RBAC",
+    group: "Access",
   },
   {
     key: "router-link-root-on-admin-host",

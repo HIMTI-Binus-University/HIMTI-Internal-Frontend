@@ -127,17 +127,6 @@
 
 }
 
-@layer utilities {
-  .scrollbar-on-dark {
-    --scrollbar-track: 0 0% 100% / 0.08;
-    --scrollbar-thumb: 0 0% 100% / 0.28;
-    --scrollbar-thumb-hover: 0 0% 100% / 0.44;
-    scrollbar-color: hsl(var(--scrollbar-thumb)) hsl(var(--scrollbar-track));
-  }
-
-
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
