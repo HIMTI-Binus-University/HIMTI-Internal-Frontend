@@ -197,6 +197,9 @@ export default function ResponsiEditor({
   collaboratorName?: string;
 }) {
   const lastMarkdown = useRef(value);
+  // Opening text can rewrite its Markdown (& becomes &amp;, * becomes -) without
+  // an edit. Unedited text is always reported exactly as it was given.
+  const opened = useRef({ value, markdown: value });
   const insertInput = useRef<HTMLInputElement>(null);
   const returnFocusToEditor = useRef(false);
   const [insert, setInsert] = useState<InsertKind | null>(null);
@@ -235,9 +238,14 @@ export default function ResponsiEditor({
     },
     onCreate: ({ editor }) => {
       if (provider) onChange?.(editor.getMarkdown());
+      else opened.current = { value, markdown: editor.getMarkdown() };
     },
     onUpdate: ({ editor }) => {
-      lastMarkdown.current = editor.getMarkdown();
+      const markdown = editor.getMarkdown();
+      lastMarkdown.current =
+        !provider && markdown === opened.current.markdown
+          ? opened.current.value
+          : markdown;
       onChange?.(lastMarkdown.current);
     },
   }, [provider, readOnly]);
@@ -249,6 +257,7 @@ export default function ResponsiEditor({
       emitUpdate: false,
     });
     lastMarkdown.current = value;
+    opened.current = { value, markdown: editor.getMarkdown() };
   }, [editor, provider, value]);
 
   useEffect(() => {
@@ -438,7 +447,7 @@ export default function ResponsiEditor({
         aria-label="Formatting"
         className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border bg-muted/40 px-2 py-1.5"
       >
-        <div className="flex items-center border-r border-border pr-1">
+        <div className="flex items-center border-r border-border pr-1 max-sm:contents">
           <IconButton
             label="Undo"
             className="size-11 lg:size-9"
@@ -456,7 +465,7 @@ export default function ResponsiEditor({
             <Redo2 aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="flex items-center border-r border-border px-1">
+        <div className="flex items-center border-r border-border px-1 max-sm:contents">
           {formatMenu(
             "Text style",
             active?.heading2 ? Heading2 : active?.heading3 ? Heading3 : Heading,
@@ -511,7 +520,7 @@ export default function ResponsiEditor({
             editor.chain().focus().toggleCodeBlock().run(),
           )}
         </div>
-        <div className="flex items-center border-r border-border px-1">
+        <div className="flex items-center border-r border-border px-1 max-sm:contents">
           {toggle("Bold", Bold, active?.bold, () =>
             editor.chain().focus().toggleBold().run(),
           )}
@@ -525,7 +534,7 @@ export default function ResponsiEditor({
             editor.chain().focus().toggleCode().run(),
           )}
         </div>
-        <div className="flex items-center border-r border-border px-1">
+        <div className="flex items-center border-r border-border px-1 max-sm:contents">
           <Button
             type="button"
             variant="ghost"
@@ -546,7 +555,7 @@ export default function ResponsiEditor({
             onChange={(event) => void readImport(event.target.files?.[0])}
           />
         </div>
-        <div className="flex items-center pl-1">
+        <div className="flex items-center pl-1 max-sm:contents">
           {(Object.keys(insertIcons) as InsertKind[]).map((kind) => {
             const Icon = insertIcons[kind];
             return (

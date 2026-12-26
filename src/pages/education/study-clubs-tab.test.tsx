@@ -359,14 +359,14 @@ describe("Schedules API integration", () => {
     fireEvent.change(screen.getByLabelText("Search sessions"), {
       target: { value: "review" },
     });
-    expect(mocks.list).toHaveBeenLastCalledWith({
+    await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith({
       page: 1,
       limit: 6,
       search: "review",
       course: "Calculus",
       type: "Responsi",
       schedule: "past",
-    });
+    }));
     fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
     expect(mocks.list).toHaveBeenLastCalledWith(
       expect.objectContaining({

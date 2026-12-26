@@ -1,3 +1,4 @@
+import "./education-table.css";
 import { forwardRef, type ReactNode } from "react";
 
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -9,6 +10,7 @@ export function EducationTable({
   state,
   minWidth = "min-w-[720px]",
   dense = false,
+  cards = true,
 }: {
   caption: string;
   columns: readonly string[];
@@ -18,14 +20,17 @@ export function EducationTable({
   minWidth?: string;
   /** Tighter horizontal cell padding for tables with many columns. */
   dense?: boolean;
+  /** Show rows as cards when the columns do not fit. */
+  cards?: boolean;
 }) {
-  const cellX = dense ? "px-4" : "px-5";
+  const cellX = dense ? "px-3 sm:px-4" : "px-5";
   return (
+    <div className={`education-table w-full min-w-0 ${cards ? "education-table-cards" : ""}`}>
     <div
       role="region"
       aria-label={caption}
       tabIndex={0}
-      className="w-full min-w-0 max-h-[75dvh] overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="relative w-full min-w-0 overflow-auto lg:max-h-[75dvh] overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
       <table className={`w-full ${minWidth} text-left text-sm`}>
         <caption className="sr-only">{caption}</caption>
@@ -43,7 +48,7 @@ export function EducationTable({
           </tr>
         </thead>
         <tbody
-          className={`divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:py-3 [&>tr>td]:align-middle ${dense ? "[&>tr>td]:px-4" : "[&>tr>td]:px-5"}`}
+          className={`divide-y divide-border [&>tr]:hover:bg-muted/30 [&>tr>td]:py-3 [&>tr>td]:align-middle ${dense ? "[&>tr>td]:px-3 sm:[&>tr>td]:px-4" : "[&>tr>td]:px-5"}`}
         >
           {children}
         </tbody>
@@ -54,6 +59,7 @@ export function EducationTable({
         </div>
       )}
     </div>
+    </div>
   );
 }
 
@@ -61,6 +67,7 @@ export const EducationTableAction = forwardRef<HTMLButtonElement, ButtonProps>(
   function EducationTableAction(props, ref) {
     return (
       <Button
+        title={props["aria-label"]}
         {...props}
         ref={ref}
         type="button"

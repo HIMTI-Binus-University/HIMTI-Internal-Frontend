@@ -6,6 +6,9 @@ export const educationSummaryPermissions = [
   "review_education_summary",
   "publish_education_summary",
   "archive_education_summary",
+  // Granted by the Responsi Editor and Responsi Publisher roles.
+  "edit_responsi",
+  "publish_responsi",
 ] as const;
 
 export type HimtiPermission =

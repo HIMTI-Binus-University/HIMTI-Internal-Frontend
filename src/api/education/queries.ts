@@ -268,6 +268,8 @@ export const useGetResponsi = (id?: string) =>
         .get<ResponsiDetailResponse>(`${Api.responsi}/${id}`)
         .then((response) => response.data.data),
     enabled: Boolean(id && !id.startsWith("draft-")),
+    // The editor reads this once when it opens, so it must never start from an old copy.
+    gcTime: 0,
   });
 
 export const useGetResponsiVersions = (id?: string) =>

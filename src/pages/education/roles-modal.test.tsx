@@ -6,35 +6,13 @@ import { EducationRolesButton } from "./roles-modal";
 const mockGetEducationRoles = vi.hoisted(() => vi.fn());
 const mockGrantEducationRole = vi.hoisted(() => vi.fn());
 const mockRevokeEducationRole = vi.hoisted(() => vi.fn());
-const permissions = vi.hoisted(() => ["manage_education", "manage_users"]);
-
-vi.mock("@/api/auth/queries", () => ({
-  useGetMe: () => ({ data: { id: "admin-1", permissions } }),
-}));
-
-vi.mock("@/api/rbac/queries", () => ({
-  useGetUsers: ({ search }: { search?: string }, enabled?: boolean) => ({
-    data:
-      enabled && search === "charlie@himti.org"
-        ? {
-            data: [
-              {
-                id: "charlie",
-                name: "Charlie Santoso",
-                email: "charlie@himti.org",
-                nim: "2702123456",
-              },
-            ],
-          }
-        : { data: [] },
-    isFetching: false,
-    isError: false,
-  }),
-}));
 
 vi.mock("@/api/education/queries", () => ({
-  useGetEducationRoles: (params: unknown) => {
-    mockGetEducationRoles(params);
+  useGetEducationRoles: (
+    params: { search?: string; role?: string },
+    enabled = true,
+  ) => {
+    if (enabled) mockGetEducationRoles(params);
     return {
       data: {
         roles: [
@@ -51,7 +29,9 @@ vi.mock("@/api/education/queries", () => ({
             permissions: ["publish_responsi"],
           },
         ],
-        data: [
+        data: !enabled ? [] : !params.role ? [
+          { id: "charlie", name: "Charlie Santoso", email: "charlie@himti.org", nim: "2702123456", roles: [] },
+        ].filter((user) => user.email === params.search) : [
           {
             id: "alice",
             name: "Alice Wijaya",
@@ -66,7 +46,7 @@ vi.mock("@/api/education/queries", () => ({
             nim: "2602222222",
             roles: ["Responsi Editor", "Responsi Publisher"],
           },
-        ],
+        ].filter((user) => user.roles.includes(params.role ?? "")),
         pagination: { page: 1, limit: 10, total: 2, totalPages: 1 },
       },
       isLoading: false,
@@ -74,14 +54,6 @@ vi.mock("@/api/education/queries", () => ({
       refetch: vi.fn(),
     };
   },
-  useGetResponsiEditorCandidates: (search: string) => ({
-    data:
-      search === "Dina"
-        ? [{ id: "dina", name: "Dina Kusuma", email: "dina@himti.org" }]
-        : undefined,
-    isFetching: false,
-    isError: false,
-  }),
   useGrantEducationRole: () => ({
     mutateAsync: mockGrantEducationRole,
     isPending: false,
@@ -148,7 +120,7 @@ describe("EducationRolesButton & EducationRolesModal", () => {
     render(<EducationRolesButton />);
     fireEvent.click(screen.getByRole("button", { name: "Responsi Roles" }));
 
-    fireEvent.change(screen.getByLabelText("Add user by name or email"), {
+    fireEvent.change(screen.getByLabelText("Add user by name, email or NIM"), {
       target: { value: "charlie@himti.org" },
     });
 
@@ -265,37 +237,10 @@ describe("EducationRolesButton & EducationRolesModal", () => {
     );
   });
 
-  it("falls back to education candidate search when manage_users is absent", async () => {
-    permissions.pop();
-    mockGrantEducationRole.mockResolvedValueOnce({
-      userId: "dina",
-      roles: ["Responsi Editor"],
-    });
-    try {
-      render(<EducationRolesButton />);
-      fireEvent.click(screen.getByRole("button", { name: "Responsi Roles" }));
-
-      fireEvent.change(screen.getByLabelText("Add user by name"), {
-        target: { value: "Dina" },
-      });
-
-      const resultsList = await screen.findByRole("list", {
-        name: "User search results",
-      });
-      fireEvent.click(
-        within(resultsList).getByRole("switch", {
-          name: "Assign Responsi Editor to Dina Kusuma",
-        }),
-      );
-
-      await waitFor(() =>
-        expect(mockGrantEducationRole).toHaveBeenCalledWith({
-          userId: "dina",
-          roleName: "Responsi Editor",
-        }),
-      );
-    } finally {
-      permissions.push("manage_users");
-    }
+  it("asks for each role instead of paging through every user", () => {
+    render(<EducationRolesButton />);
+    fireEvent.click(screen.getByRole("button", { name: "Responsi Roles" }));
+    const requested = mockGetEducationRoles.mock.calls.map(([params]) => params.role);
+    expect(new Set(requested)).toEqual(new Set(["Responsi Editor", "Responsi Publisher"]));
   });
 });

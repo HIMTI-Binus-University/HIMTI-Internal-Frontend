@@ -1,6 +1,6 @@
 import "./education-dialog.css";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Clock3,
@@ -44,12 +44,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type {
+  ResponsiDetail,
   ResponsiEditorCandidate,
   ResponsiStatus,
   ResponsiSummary,
   SummaryType,
 } from "@/types/education";
 
+import { LeaveGuard } from "./leave-guard";
+import { summaryAccess } from "./permissions";
 import ResponsiEditors from "./responsi-editors";
 
 const ResponsiEditor = lazy(() => import("./responsi-editor"));
@@ -102,14 +105,10 @@ const ResponsiWorkspace = ({
 }: ResponsiWorkspaceProps) => {
   const notify = useNotification();
   const { data: me } = useGetMe();
-  const hasPermission = (permission: string) =>
-    me?.permissions.includes("manage_education") ||
-    Boolean(me?.permissions.includes(permission));
-  const canEdit = me?.permissions.includes("manage_education") ||
-    Boolean(me && hasPermission("edit_education_summary") && editorIds?.includes(me.id));
-  const canSave = summary.id.startsWith("draft-")
-    ? hasPermission("create_education_summary")
-    : canEdit;
+  const access = summaryAccess(me?.permissions);
+  const canEdit = access.canManage ||
+    Boolean(me && access.canEditAssigned && editorIds?.includes(me.id));
+  const canSave = summary.id.startsWith("draft-") ? access.canCreate : canEdit;
   const activeId = summary.id;
   const [title, setTitle] = useState(summary.title);
   const [summaryType, setSummaryType] = useState<SummaryType>(
@@ -124,7 +123,9 @@ const ResponsiWorkspace = ({
   const [revision, setRevision] = useState(initialCollaborationRevision);
   const [status, setStatus] = useState<ResponsiStatus>(summary.status);
   const published = status === "PUBLISHED";
-  const readOnly = published || !canSave;
+  const archived = status === "ARCHIVED";
+  // The server only lets publishers change an archived summary.
+  const readOnly = published || !canSave || (archived && !access.canReturnToDraft);
   const [editorsOpen, setEditorsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(initialPreview);
@@ -138,14 +139,16 @@ const ResponsiWorkspace = ({
   );
   const room = shouldCollaborate ? `${activeId}:${revision}` : null;
   const [liveRoom, setLiveRoom] = useState<{ name: string; provider: HocuspocusProvider }>();
-  const [liveStatus, setLiveStatus] = useState("Connecting to live editing?");
+  const [liveStatus, setLiveStatus] = useState("Connecting to live editing...");
   const [liveReady, setLiveReady] = useState(false);
+  const [liveUnsynced, setLiveUnsynced] = useState(false);
 
   useEffect(() => {
     if (!room || !collaborationUrl) return;
     setLiveRoom(undefined);
     setLiveReady(false);
-    setLiveStatus("Connecting to live editing?");
+    setLiveUnsynced(false);
+    setLiveStatus("Connecting to live editing...");
     const provider = new HocuspocusProvider({
       url: collaborationUrl,
       name: room,
@@ -157,10 +160,13 @@ const ResponsiWorkspace = ({
           setLiveStatus("Live editing connected");
         }
       },
-      onUnsyncedChanges: ({ number }) => setLiveReady(provider.synced && number === 0),
+      onUnsyncedChanges: ({ number }) => {
+        setLiveReady(provider.synced && number === 0);
+        setLiveUnsynced(number > 0);
+      },
       onDisconnect: () => {
         setLiveReady(false);
-        setLiveStatus("Connection lost. Reconnecting?");
+        setLiveStatus("Connection lost. Reconnecting...");
       },
       onAuthenticationFailed: () => {
         setLiveReady(false);
@@ -184,54 +190,83 @@ const ResponsiWorkspace = ({
   const approveResponsiMutation = useApproveResponsi();
   const updateResponsiMutation = useUpdateResponsi();
   const restoreVersionMutation = useRestoreResponsiVersion();
-  const isPending =
+  const isSaving =
     createResponsiMutation.isPending ||
     approveResponsiMutation.isPending ||
     updateResponsiMutation.isPending ||
-    restoreVersionMutation.isPending ||
-    (shouldCollaborate && !liveReady);
+    restoreVersionMutation.isPending;
+  const isPending = isSaving || (shouldCollaborate && !liveReady);
+
+  const details = {
+    title: title.trim() || "Untitled summary",
+    summaryType,
+    course,
+    academicPeriod,
+    examType: examType || "Mid Exam",
+    pic: pic.trim() || "Unassigned",
+  };
+  const [savedDetails, setSavedDetails] = useState(details);
+  const [savedContent, setSavedContent] = useState(content);
+  // Live edits save themselves, so there only the details can be unsaved.
+  const hasUnsavedChanges = !readOnly && (
+    JSON.stringify(details) !== JSON.stringify(savedDetails) ||
+    (!shouldCollaborate && content !== savedContent)
+  );
+  const allowLeave = useRef(false);
+
+  const applyServerState = (updated: ResponsiDetail) => {
+    setStatus(updated.status);
+    setApproval(updated.approvedById);
+    setRevision(updated.collaborationRevision);
+    if (shouldCollaborate) {
+      setSavedContent(updated.content);
+      // Live editing ends here, so continue from the stored text.
+      if (updated.status === "PUBLISHED" || updated.status === "ARCHIVED")
+        setContent(updated.content);
+    }
+    onSaved?.(updated);
+  };
 
   const reviewAction =
     status === "DRAFT" && canSave
       ? { label: "Submit for review", next: "UNDER_REVIEW" as const }
-      : status === "UNDER_REVIEW" && approval && hasPermission("publish_education_summary")
+      : status === "UNDER_REVIEW" && approval && access.canPublish
         ? { label: "Publish summary", next: "PUBLISHED" as const }
         : null;
 
+  const persist = async (nextStatus: ResponsiStatus) => {
+    if (isDraftId) {
+      const created = await createResponsiMutation.mutateAsync({
+        ...details,
+        content,
+        status: nextStatus,
+      });
+      setStatus(created.status);
+      allowLeave.current = true;
+      onSaved?.(created);
+      return;
+    }
+    const updated = await updateResponsiMutation.mutateAsync({
+      id: activeId,
+      ...details,
+      ...(!shouldCollaborate && { content }),
+      status: nextStatus,
+    });
+    setSavedDetails(details);
+    setSavedContent(content);
+    applyServerState(updated);
+  };
+
+  /** Status only: any other field counts as an edit, which publishers may not make. */
+  const changeStatus = async (nextStatus: ResponsiStatus) =>
+    applyServerState(
+      await updateResponsiMutation.mutateAsync({ id: activeId, status: nextStatus }),
+    );
+
   const saveDraft = async () => {
     try {
-      if (isDraftId) {
-        const created = await createResponsiMutation.mutateAsync({
-          title: title.trim() || "Untitled summary",
-          summaryType,
-          course,
-          academicPeriod,
-          examType: (examType as "Mid Exam" | "Final Exam") || "Mid Exam",
-          pic: pic.trim() || "Unassigned",
-          content,
-          status: "DRAFT",
-        });
-        setStatus(created.status);
-        notify("Summary draft saved successfully.", "success");
-        onSaved?.(created);
-      } else {
-        const updated = await updateResponsiMutation.mutateAsync({
-          id: activeId,
-          summaryType,
-          title: title.trim() || "Untitled summary",
-          course,
-          academicPeriod,
-          examType: (examType as "Mid Exam" | "Final Exam") || "Mid Exam",
-          pic: pic.trim() || "Unassigned",
-          ...(!shouldCollaborate && { content }),
-          status,
-        });
-        setStatus(updated.status);
-        setApproval(updated.approvedById);
-        setRevision(updated.collaborationRevision);
-        notify("Draft saved successfully.", "success");
-        onSaved?.(updated);
-      }
+      await persist(status);
+      notify("Draft saved successfully.", "success");
     } catch (err) {
       notify(backendMessage(err, "Failed to save draft."), "error");
     }
@@ -239,40 +274,14 @@ const ResponsiWorkspace = ({
 
   const moveStatus = async () => {
     if (!reviewAction) return;
-    const nextStatus = reviewAction.next;
+    const publishing = reviewAction.next === "PUBLISHED";
+    if (publishing && hasUnsavedChanges) {
+      notify("Save changes before publishing the summary.", "error");
+      return;
+    }
     try {
-      if (isDraftId) {
-        const created = await createResponsiMutation.mutateAsync({
-          title: title.trim() || "Untitled summary",
-          summaryType,
-          course,
-          academicPeriod,
-          examType: (examType as "Mid Exam" | "Final Exam") || "Mid Exam",
-          pic: pic.trim() || "Unassigned",
-          content,
-          status: nextStatus,
-        });
-        setStatus(created.status);
-        notify(`${reviewAction.label} completed.`, "success");
-        onSaved?.(created);
-      } else {
-        const updated = await updateResponsiMutation.mutateAsync({
-          id: activeId,
-          summaryType,
-          title: title.trim() || "Untitled summary",
-          course,
-          academicPeriod,
-          examType: (examType as "Mid Exam" | "Final Exam") || "Mid Exam",
-          pic: pic.trim() || "Unassigned",
-          ...((!shouldCollaborate || nextStatus === "PUBLISHED") && { content }),
-          status: nextStatus,
-        });
-        setStatus(updated.status);
-        setApproval(updated.approvedById);
-        setRevision(updated.collaborationRevision);
-        notify(`${reviewAction.label} completed.`);
-        onSaved?.(updated);
-      }
+      await (publishing ? changeStatus(reviewAction.next) : persist(reviewAction.next));
+      notify(`${reviewAction.label} completed.`, "success");
     } catch (err) {
       notify(backendMessage(err, "Failed to update status."), "error");
     }
@@ -280,6 +289,10 @@ const ResponsiWorkspace = ({
 
   return (
     <>
+      <LeaveGuard
+        unsaved={hasUnsavedChanges || Boolean(liveProvider && liveUnsynced)}
+        allowLeave={allowLeave}
+      />
       <Container className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
           <IconButton
@@ -324,29 +337,20 @@ const ResponsiWorkspace = ({
                 <ConfirmAction
                   label="Return to draft"
                   description="This will unpublish the summary so you can edit it."
-                  onConfirm={async () => {
-                    const updated = await updateResponsiMutation.mutateAsync({
-                      id: activeId,
-                      status: "DRAFT",
-                    });
-                    setStatus(updated.status);
-                    setApproval(updated.approvedById);
-                    setRevision(updated.collaborationRevision);
-                    onSaved?.(updated);
-                  }}
+                  onConfirm={() => changeStatus("DRAFT")}
                 >
                   <Button size="sm" disabled={isPending}>Return to draft</Button>
                 </ConfirmAction>
               )
-            ) : (
+            ) : canSave && (
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={isPending || !course || !canSave}
+                disabled={isPending || !course || readOnly}
                 onClick={saveDraft}
               >
                 <Save />
-                {isPending ? "Saving..." : "Save draft"}
+                {isSaving ? "Saving..." : "Save draft"}
               </Button>
             )}
             {reviewAction && (
@@ -382,6 +386,18 @@ const ResponsiWorkspace = ({
               <p role="status" className="flex items-start gap-2 border-b border-border bg-semantic-info-background px-4 py-3 text-sm leading-5">
                 <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                 This summary is published. Return it to draft before editing.
+              </p>
+            )}
+            {!published && !canEdit && !isDraftId && access.canEditAssigned && (
+              <p role="status" className="flex items-start gap-2 border-b border-border bg-semantic-info-background px-4 py-3 text-sm leading-5">
+                <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                You are not assigned to edit this summary.
+              </p>
+            )}
+            {archived && readOnly && canSave && (
+              <p role="status" className="flex items-start gap-2 border-b border-border bg-semantic-info-background px-4 py-3 text-sm leading-5">
+                <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                This summary is archived. Only publishers can change it.
               </p>
             )}
             {shouldCollaborate && (
@@ -567,7 +583,7 @@ const ResponsiWorkspace = ({
                 publish permission can make it public.
               </p>
               {status === "UNDER_REVIEW" && !approval &&
-              hasPermission("review_education_summary") ? (
+              access.canReview ? (
                 <ConfirmAction
                   label="Approve summary"
                   description="Approve the saved version for publication. Save any changes before approving."
@@ -597,7 +613,19 @@ const ResponsiWorkspace = ({
                   No review action for this status.
                 </p>
               )}
-              {!isDraftId && me?.permissions.includes("manage_education") && (
+              {status === "UNDER_REVIEW" && access.canReturnToDraft && (
+                <ConfirmAction
+                  label="Return to draft"
+                  description="This sends the summary back to its editors. It needs another review before it can be published."
+                  successMessage="Summary returned to draft."
+                  onConfirm={() => changeStatus("DRAFT")}
+                >
+                  <Button className="mt-2 w-full" variant="outline" size="sm" disabled={isPending}>
+                    Return to draft
+                  </Button>
+                </ConfirmAction>
+              )}
+              {!isDraftId && access.canManage && (
                 <Button
                   className="mt-2 w-full"
                   variant="outline"
@@ -608,20 +636,12 @@ const ResponsiWorkspace = ({
                   Assign editors
                 </Button>
               )}
-              {!isDraftId && status !== "ARCHIVED" &&
-              hasPermission("archive_education_summary") && (
+              {!isDraftId && !archived &&
+              access.canArchive && (
                 <ConfirmAction
                   label="Archive summary"
                   description="This removes the summary from the published list."
-                  onConfirm={async () => {
-                    const updated = await updateResponsiMutation.mutateAsync({
-                      id: activeId,
-                      status: "ARCHIVED",
-                    });
-                    setStatus(updated.status);
-                    setApproval(updated.approvedById);
-                    onSaved?.(updated);
-                  }}
+                  onConfirm={() => changeStatus("ARCHIVED")}
                 >
                   <Button className="mt-2 w-full" variant="outline" size="sm" disabled={isPending}>
                     Archive summary
@@ -704,6 +724,7 @@ const ResponsiWorkspace = ({
                           versionId: item.id,
                         });
                         setContent(restored.content);
+                        setSavedContent(restored.content);
                         setStatus(restored.status);
                         setApproval(restored.approvedById);
                         setRevision(restored.collaborationRevision);

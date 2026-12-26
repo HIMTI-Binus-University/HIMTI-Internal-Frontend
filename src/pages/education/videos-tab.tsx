@@ -27,8 +27,10 @@ import {
 } from "@/components/ui/dialog";
 import type { EducationVideo, EducationVideoStatus } from "@/types/education";
 import { getYouTubeVideoId } from "./youtube";
+import { EducationFilters } from "./education-filters";
 import { EducationTable, EducationTableAction } from "./education-table";
 import { normalizeEducationUrl } from "./url-input";
+import { useDebounced } from "./use-debounced";
 
 const PAGE_SIZE = 10;
 function VideoSelect(props: ComponentPropsWithoutRef<"select">) {
@@ -36,7 +38,7 @@ function VideoSelect(props: ComponentPropsWithoutRef<"select">) {
     <div className="relative">
       <select
         {...props}
-        className="peer h-10 w-full appearance-none rounded-lg border border-input bg-card pl-3 pr-10 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 forced-colors:appearance-auto"
+        className="peer h-11 w-full lg:h-10 appearance-none rounded-lg border border-input bg-card pl-3 pr-10 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 forced-colors:appearance-auto"
       />
       <ChevronDown
         aria-hidden="true"
@@ -66,7 +68,7 @@ const VideosTab = () => {
   const notify = useNotification();
   const editorTrigger = useRef<HTMLElement | null>(null);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
   const [params, setParams] = useSearchParams();
   const courseId = params.get("courseId") ?? "";
   const [status, setStatus] = useState<"" | EducationVideoStatus>("");
@@ -98,11 +100,6 @@ const VideosTab = () => {
     : null;
   const totalPages = Math.max(1, videos.data?.pagination.totalPages ?? 1);
   const total = videos.data?.pagination.total ?? 0;
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
 
   useEffect(() => {
     const pagination = videos.data?.pagination;
@@ -182,23 +179,28 @@ const VideosTab = () => {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">Videos</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground max-sm:hidden">
             Manage session recordings and standalone tutor videos.
           </p>
         </div>
-        <Button type="button" onClick={(event) => openEditor(null, event.currentTarget)}><Plus aria-hidden="true" /> Add video</Button>
+        <Button type="button" className="shrink-0 max-sm:h-11" onClick={(event) => openEditor(null, event.currentTarget)}><Plus aria-hidden="true" /> Add video</Button>
       </div>
 
-      <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)]">
+      <EducationFilters
+        className="sm:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)]"
+        activeCount={[courseId, status].filter(Boolean).length}
+        search={
         <div className="relative">
           <Label htmlFor="video-search" className="sr-only">Search videos</Label>
-          <Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-muted-foreground" />
-          <Input id="video-search" className="pl-9" placeholder="Search video titles..." value={search} maxLength={255}
+          <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input id="video-search" className="h-11 pl-9 lg:h-10" placeholder="Search video titles..." value={search} maxLength={255}
             onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
         </div>
+        }
+      >
         <div>
           <Label htmlFor="video-course-filter" className="sr-only">Filter videos by course</Label>
           <VideoSelect id="video-course-filter" value={courseId}
@@ -224,7 +226,7 @@ const VideosTab = () => {
             <option value="">All statuses</option><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option>
           </VideoSelect>
         </div>
-      </div>
+      </EducationFilters>
 
       <EducationTable
         caption="Education video recordings"

@@ -1,5 +1,5 @@
 import "./education-dialog.css";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   BookOpen,
   CalendarDays,
@@ -35,6 +35,7 @@ import {
   type CourseGroup,
   type CourseIconName,
 } from "@/types/education";
+import { currentAcademicYear } from "./academic-years";
 import { COURSE_ICON_MAP, courseIconLabel } from "./course-icons";
 import { EducationTable, EducationTableAction } from "./education-table";
 
@@ -87,6 +88,7 @@ const CourseGroupsTab = () => {
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const detailsRef = useRef<HTMLElement>(null);
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseGroup | null>(null);
@@ -113,6 +115,15 @@ const CourseGroupsTab = () => {
       ),
     );
   }, [courses, search]);
+
+  const selectCourse = (id: string) => {
+    setSelectedId(id);
+    // Below xl the details sit under the list, out of view.
+    if (window.matchMedia("(max-width: 1279px)").matches) {
+      detailsRef.current?.scrollIntoView({ block: "start" });
+      detailsRef.current?.focus({ preventScroll: true });
+    }
+  };
 
   const openAddCourse = () => {
     setEditingCourse(null);
@@ -174,13 +185,13 @@ const CourseGroupsTab = () => {
         <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
           Course Groups
         </h2>
-        <p className="text-sm leading-5 text-muted-foreground">
+        <p className="text-sm leading-5 text-muted-foreground max-sm:hidden">
           Academic syllabus courses from Binus CS curriculum and associated
           learning resources.
         </p>
       </div>
 
-      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="flex min-h-0 min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             <label className="sr-only" htmlFor="course-group-search">
@@ -210,7 +221,9 @@ const CourseGroupsTab = () => {
 
           <EducationTable
             caption="Course groups"
-            minWidth="min-w-[360px]"
+            cards={false}
+            dense
+            minWidth=""
             columns={["Course", "Code", "Actions"]}
             state={
               isLoading ? (
@@ -229,12 +242,12 @@ const CourseGroupsTab = () => {
           >
             {!isError && filteredCourses.map((course) => (
               <tr key={course.id} className={course.id === selectedCourse?.id ? "bg-semantic-info-background text-primary" : undefined}>
-                <td className="min-w-40">
+                <td>
                   <button
                     type="button"
                     className="min-h-11 break-words text-left font-semibold underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-ring"
                     aria-current={course.id === selectedCourse?.id ? "true" : undefined}
-                    onClick={() => setSelectedId(course.id)}
+                    onClick={() => selectCourse(course.id)}
                   >
                     {course.name}
                   </button>
@@ -250,7 +263,12 @@ const CourseGroupsTab = () => {
           </EducationTable>
         </div>
 
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border">
+        <section
+          ref={detailsRef}
+          tabIndex={-1}
+          aria-label="Course details"
+          className="flex min-h-0 scroll-mt-4 flex-col overflow-hidden rounded-xl border border-border outline-none"
+        >
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center p-6 text-center">
               <p className="text-sm text-muted-foreground">Loading course...</p>
@@ -274,7 +292,7 @@ const CourseGroupsTab = () => {
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Academic Year 2026/2027 · Binus Computer Science Syllabus
+                    Academic Year {currentAcademicYear()} · Binus Computer Science Syllabus
                   </p>
                 </div>
               </div>

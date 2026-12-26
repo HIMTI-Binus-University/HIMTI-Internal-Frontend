@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import EducationPage from ".";
@@ -117,10 +117,22 @@ vi.mock("@/api/education/queries", () => ({
     mutateAsync: mockUpdate,
     isPending: false,
   }),
-  useGetResponsies: (params: unknown) => {
+  useGetResponsies: (params: { search?: string; course?: string; summaryType?: string; page: number; limit: number }) => {
     mockResponsiQueries(params);
+    const rows = summaryRows.filter((row) =>
+      (!params.search || row.title.includes(params.search)) &&
+      (!params.course || row.course === params.course) &&
+      (!params.summaryType || row.summaryType === params.summaryType));
     return {
-      data: undefined,
+      data: {
+        data: rows.slice((params.page - 1) * params.limit, params.page * params.limit),
+        pagination: {
+          page: params.page,
+          limit: params.limit,
+          total: rows.length,
+          totalPages: Math.max(1, Math.ceil(rows.length / params.limit)),
+        },
+      },
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -166,6 +178,24 @@ vi.mock("@/api/education/queries", () => ({
   }),
 }));
 
+const summaryRows = [
+  ["dynamic-programming", "Dynamic Programming", "Algorithm & Programming"],
+  ["limits", "Limits and Continuity", "Calculus"],
+  ["normalization", "Database Normalization", "Database Systems"],
+  ["graphs", "Graph Algorithms", "Algorithm & Programming"],
+  ["scheduling", "Process Scheduling", "Operating Systems"],
+  ["subnetting", "Subnetting", "Computer Networks"],
+  ["recursion", "Recursion", "Algorithm & Programming"],
+].map(([id, title, course]) => ({
+  id, title, course,
+  summaryType: "Responsi",
+  academicPeriod: "2021/2022",
+  examType: "Mid Exam",
+  pic: "Demo Person",
+  status: "PUBLISHED",
+  lastUpdated: "2026-10-25T09:36:00Z",
+}));
+
 const mockUpdateResponsiSnapshot = {
   id: "dynamic-programming",
   title: "Dynamic Programming",
@@ -187,19 +217,25 @@ const TestRoutes = () => {
   return (
     <>
       <output aria-label="Current URL">{location.pathname}{location.search}</output>
-      <Routes>
-        <Route path="/education" element={<EducationPage />} />
-        <Route path="/education/summaries/:id" element={<SummaryEditorPage />} />
-      </Routes>
+      <Outlet />
     </>
   );
 };
 
 const renderPage = (url = "/education") =>
   render(
-    <MemoryRouter initialEntries={[url]}>
-      <TestRoutes />
-    </MemoryRouter>,
+    <RouterProvider
+      router={createMemoryRouter(
+        [{
+          element: <TestRoutes />,
+          children: [
+            { path: "/education", element: <EducationPage /> },
+            { path: "/education/summaries/:id", element: <SummaryEditorPage /> },
+          ],
+        }],
+        { initialEntries: [url] },
+      )}
+    />,
   );
 
 const selectEducationOption = async (label: string, option: string) => {
@@ -339,18 +375,19 @@ describe("EducationPage", () => {
     expect(screen.getByText(/Showing 1-6 of \d+ results/)).toBeInTheDocument();
   });
 
-  it("filters summaries by search", () => {
+  it("filters summaries by search once typing stops", async () => {
     renderPage();
 
     fireEvent.change(screen.getByLabelText("Search summaries"), {
       target: { value: "Database Normalization" },
     });
 
-    expect(screen.queryByText("Dynamic Programming")).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText("Database Normalization").length,
-    ).toBeGreaterThan(0);
-    expect(screen.getByText("Showing 1-4 of 4 results")).toBeInTheDocument();
+    expect(screen.getByText("Dynamic Programming")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("Dynamic Programming")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Database Normalization")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1-1 of 1 results")).toBeInTheDocument();
   });
 
   it("filters summary type before pagination and resets all filters with the icon button", async () => {
@@ -577,5 +614,94 @@ describe("EducationPage", () => {
         content: expect.stringContaining("**Verified Markdown**"),
       }),
     );
+  });
+
+  const withAccess = async (names: string[], test: () => Promise<void>) => {
+    const original = [...permissions];
+    permissions.splice(0, permissions.length, ...names);
+    try {
+      await test();
+    } finally {
+      permissions.splice(0, permissions.length, ...original);
+      mockSummaryDetails.mockReset();
+    }
+  };
+  const summaryUrl = "/education/summaries/dynamic-programming";
+
+  it("limits a Responsi Editor to summaries, with create but no publish", () =>
+    withAccess(["edit_responsi"], async () => {
+      mockSummaryDetails.mockReturnValue({
+        status: "UNDER_REVIEW", approvedById: "reviewer-1", editorIds: ["test-user"],
+      });
+      const { unmount } = renderPage("/education?tab=videos");
+      expect(screen.getByRole("heading", { name: "Summaries" })).toBeInTheDocument();
+      expect(screen.queryByRole("tab")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Responsi Roles" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Create summary" })).toBeInTheDocument();
+      unmount();
+
+      renderPage(summaryUrl);
+      expect(screen.getByLabelText("Title")).toBeEnabled();
+      for (const name of ["Publish summary", "Approve summary", "Archive summary", "Return to draft"])
+        expect(screen.queryByRole("button", { name })).toBeNull();
+    }));
+
+  it("lets a Responsi Publisher change only the status", () =>
+    withAccess(["publish_responsi"], async () => {
+      mockSummaryDetails.mockReturnValue({
+        status: "UNDER_REVIEW", approvedById: "reviewer-1", editorIds: [],
+      });
+      renderPage(summaryUrl);
+      expect(screen.getByLabelText("Title")).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Archive summary" })).toBeEnabled();
+
+      mockUpdateResponsi.mockResolvedValueOnce({ status: "UNDER_REVIEW", approvedById: "reviewer-1" });
+      fireEvent.click(screen.getByRole("button", { name: "Return to draft" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Return to draft" }));
+      await waitFor(() => expect(mockUpdateResponsi).toHaveBeenLastCalledWith({ id: "dynamic-programming", status: "DRAFT" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+      fireEvent.click((await screen.findAllByRole("button", { name: "Publish summary" }))[0]);
+      await waitFor(() => expect(mockUpdateResponsi).toHaveBeenLastCalledWith({ id: "dynamic-programming", status: "PUBLISHED" }));
+    }));
+
+  it("refuses to publish while edits are unsaved", async () => {
+    mockSummaryDetails.mockReturnValue({ status: "UNDER_REVIEW", approvedById: "reviewer-1" });
+    try {
+      renderPage(summaryUrl);
+      mockUpdateResponsi.mockClear();
+      fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Changed" } });
+      fireEvent.click(screen.getAllByRole("button", { name: "Publish summary" })[0]);
+      expect(mockUpdateResponsi).not.toHaveBeenCalled();
+    } finally {
+      mockSummaryDetails.mockReset();
+    }
+  });
+
+  it("asks before leaving a changed new summary, and not an untouched one", async () => {
+    const { unmount } = renderPage("/education/summaries/new");
+    fireEvent.click(screen.getByRole("button", { name: "Back to summaries list" }));
+    expect(await screen.findByLabelText("Search summaries")).toBeInTheDocument();
+    unmount();
+
+    renderPage("/education/summaries/new");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "My notes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Back to summaries list" }));
+    let dialog = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByLabelText("Title")).toHaveValue("My notes");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to summaries list" }));
+    dialog = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Leave" }));
+    expect(await screen.findByLabelText("Search summaries")).toBeInTheDocument();
+  });
+
+  it("offers academic years that existing summaries already use", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("combobox", { name: "Filter by academic period" }));
+    expect(await screen.findByRole("option", { name: "2021/2022" })).toBeInTheDocument();
   });
 });

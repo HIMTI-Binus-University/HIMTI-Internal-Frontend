@@ -15,10 +15,13 @@
   @apply sticky -bottom-5 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-border bg-card px-5 py-4;
 }
 
-@media (max-height: 480px) {
+@media (max-height: 600px) {
   .education-dialog > .education-heading p {
     @apply sr-only;
   }
+}
+
+@media (max-height: 480px) {
   .education-dialog .education-actions {
     @apply static;
   }
