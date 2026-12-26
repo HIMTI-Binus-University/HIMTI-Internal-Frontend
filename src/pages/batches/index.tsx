@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { AxiosError } from "axios";
 import {
   ArrowDown,
   ArrowUp,
@@ -38,6 +37,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  backendMessage as errorMessage,
+  useNotification,
+} from "@/components/notification";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,14 +71,18 @@ const EMPTY_PERIODS: Period[] = [];
 const textareaClass =
   "flex min-h-24 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50";
 
-const errorMessage = (error: unknown, fallback: string) => {
-  const data = (error as AxiosError<{ message?: string; msg?: string }>).response?.data;
-  return data?.message ?? data?.msg ?? fallback;
-};
+const ConfirmError = ({ message }: { message: string }) =>
+  message ? (
+    <p role="alert" className="rounded-lg border border-semantic-danger-border bg-semantic-danger-background px-3 py-2 text-sm text-semantic-danger">
+      {message}
+    </p>
+  ) : null;
 
 const BatchesPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [pageError, setPageError] = useState("");
+  const notify = useNotification();
+  const [confirmError, setConfirmError] = useState("");
+  const [activatePeriodTarget, setActivatePeriodTarget] = useState<Period | null>(null);
   const [periodDialog, setPeriodDialog] = useState<"create" | "edit" | null>(null);
   const [periodId, setPeriodId] = useState("");
   const [periodLabel, setPeriodLabel] = useState("");
@@ -97,6 +104,7 @@ const BatchesPage = () => {
   const periods = periodsQuery.data ?? EMPTY_PERIODS;
   const selectedId = searchParams.get("period") ?? "";
   const selectedPeriod = periods.find((period) => period.id === selectedId);
+  const activePeriod = periods.find((period) => period.isActive);
   const resourcesQuery = useGetResources(selectedPeriod?.id ?? "");
   const resources = [...(resourcesQuery.data ?? [])].sort(
     (left, right) => left.position - right.position,
@@ -160,8 +168,8 @@ const BatchesPage = () => {
       {
         onSuccess: () => {
           if (periodDialog === "create") setSearchParams({ period: periodId.trim() });
+          notify(periodDialog === "create" ? "Period created." : "Period saved.");
           setPeriodDialog(null);
-          setPageError("");
         },
         onError: (error) =>
           setPeriodFormError(errorMessage(error, `Failed to ${periodDialog} period.`)),
@@ -209,7 +217,7 @@ const BatchesPage = () => {
     const options = {
       onSuccess: () => {
         setResourceDialogOpen(false);
-        setPageError("");
+        notify("Resource saved.");
       },
       onError: (error: Error) =>
         setResourceFormError(errorMessage(error, "Failed to save resource.")),
@@ -225,7 +233,7 @@ const BatchesPage = () => {
       reordered[index],
     ];
     orderResources.mutate(reordered, {
-      onError: (error) => setPageError(errorMessage(error, "Failed to reorder resources.")),
+      onError: (error) => notify(errorMessage(error, "Failed to reorder resources."), "error"),
     });
   };
 
@@ -240,12 +248,6 @@ const BatchesPage = () => {
         </Button>
       }
     >
-      {pageError && (
-        <div role="alert" className="rounded-xl border border-semantic-danger-border bg-semantic-danger-background px-4 py-3 text-sm text-semantic-danger">
-          {pageError}
-        </div>
-      )}
-
       <Container>
         <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
            <div>
@@ -266,7 +268,10 @@ const BatchesPage = () => {
                 variant="delete"
                 disabled={selectedPeriod.isActive || !!selectedPeriod._count.memberships || !!selectedPeriod._count.resources}
                 title="Only empty inactive periods can be deleted"
-                onClick={() => setDeletePeriodTarget(selectedPeriod)}
+                onClick={() => {
+                  setConfirmError("");
+                  setDeletePeriodTarget(selectedPeriod);
+                }}
               >
                 <Trash2 /> Delete
               </Button>
@@ -335,11 +340,10 @@ const BatchesPage = () => {
                   size="sm"
                   variant="secondary"
                   disabled={activatePeriod.isPending}
-                  onClick={() =>
-                    activatePeriod.mutate(selectedPeriod.id, {
-                      onError: (error) => setPageError(errorMessage(error, "Failed to activate period.")),
-                    })
-                  }
+                  onClick={() => {
+                    setConfirmError("");
+                    setActivatePeriodTarget(selectedPeriod);
+                  }}
                 >
                   Activate period
                 </Button>
@@ -356,7 +360,10 @@ const BatchesPage = () => {
                   onCheckedChange={(open) =>
                     setReregistration.mutate(
                       { id: selectedPeriod.id, open },
-                      { onError: (error) => setPageError(errorMessage(error, "Failed to update reregistration.")) },
+                      {
+                        onSuccess: () => notify(open ? "Reregistration opened." : "Reregistration closed."),
+                        onError: (error) => notify(errorMessage(error, "Failed to update reregistration."), "error"),
+                      },
                     )
                   }
                 />
@@ -436,7 +443,7 @@ const BatchesPage = () => {
                       <IconButton className="h-11 w-11 sm:h-9 sm:w-9" label={`Edit ${resource.title}`} tone="primary" onClick={() => openResourceDialog(resource)}>
                         <Pencil />
                       </IconButton>
-                      <IconButton className="h-11 w-11 sm:h-9 sm:w-9" label={`Delete ${resource.title}`} tone="danger" onClick={() => setDeleteResourceTarget(resource)}>
+                      <IconButton className="h-11 w-11 sm:h-9 sm:w-9" label={`Delete ${resource.title}`} tone="danger" onClick={() => { setConfirmError(""); setDeleteResourceTarget(resource); }}>
                         <Trash2 />
                       </IconButton>
                     </div>
@@ -454,7 +461,7 @@ const BatchesPage = () => {
             <DialogTitle>{periodDialog === "create" ? "Create academic period" : "Edit academic period"}</DialogTitle>
             <DialogDescription>Use the backend period identifier and a clear label for pengurus.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); savePeriod(); }}>
             <div>
               <Label htmlFor="period-id" className="mb-2">Period ID</Label>
               <Input id="period-id" value={periodId} disabled={periodDialog === "edit"} placeholder="2026-2027" onChange={(event) => { setPeriodId(event.target.value); setPeriodFormError(""); }} />
@@ -464,21 +471,23 @@ const BatchesPage = () => {
               <Input id="period-label" value={periodLabel} placeholder="Pengurus 2026/2027" onChange={(event) => { setPeriodLabel(event.target.value); setPeriodFormError(""); }} />
             </div>
             {periodFormError && <p role="alert" className="text-sm text-semantic-danger">{periodFormError}</p>}
-          </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPeriodDialog(null)}>Cancel</Button>
-            <Button disabled={createPeriod.isPending || updatePeriod.isPending} onClick={savePeriod}>Save period</Button>
+            <Button type="button" variant="outline" onClick={() => setPeriodDialog(null)}>Cancel</Button>
+            <Button type="submit" disabled={createPeriod.isPending || updatePeriod.isPending}>
+              {createPeriod.isPending || updatePeriod.isPending ? "Saving..." : "Save period"}
+            </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={resourceDialogOpen} onOpenChange={setResourceDialogOpen}>
-        <DialogContent ref={resourceDialogRef} className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-[560px]">
+        <DialogContent ref={resourceDialogRef} className="sm:max-w-[560px]">
           <DialogHeader>
             <DialogTitle>{editResource ? "Edit batch resource" : "Add batch resource"}</DialogTitle>
             <DialogDescription>Region is resource context only; every member in the period can see every resource.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); saveResource(); }}>
             <div>
               <Label htmlFor="resource-title" className="mb-2">Title</Label>
               <Input id="resource-title" value={resourceForm.title} onChange={(event) => { setResourceForm({ ...resourceForm, title: event.target.value }); setResourceFormError(""); }} />
@@ -517,42 +526,95 @@ const BatchesPage = () => {
               </Select>
             </div>
             {resourceFormError && <p role="alert" className="text-sm text-semantic-danger">{resourceFormError}</p>}
-          </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setResourceDialogOpen(false)}>Cancel</Button>
-            <Button disabled={createResource.isPending || updateResource.isPending} onClick={saveResource}>Save resource</Button>
+            <Button type="button" variant="outline" onClick={() => setResourceDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={createResource.isPending || updateResource.isPending}>
+              {createResource.isPending || updateResource.isPending ? "Saving..." : "Save resource"}
+            </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deletePeriodTarget} onOpenChange={(open) => !open && setDeletePeriodTarget(null)}>
+      <AlertDialog open={!!activatePeriodTarget} onOpenChange={(open) => !open && !activatePeriod.isPending && setActivatePeriodTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Activate {activatePeriodTarget?.label}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This changes the active period for everyone.
+              {activePeriod && ` ${activePeriod.label} stops being active, and its reregistration closes.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ConfirmError message={confirmError} />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={activatePeriod.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={activatePeriod.isPending}
+              onClick={(event) => {
+                // Stay open until the server answers, so a refusal can be shown.
+                event.preventDefault();
+                if (activatePeriodTarget) activatePeriod.mutate(activatePeriodTarget.id, {
+                  onSuccess: () => { notify(`${activatePeriodTarget.label} is now active.`); setActivatePeriodTarget(null); },
+                  onError: (error) => setConfirmError(errorMessage(error, "The period could not be activated. Try again.")),
+                });
+              }}
+            >
+              {activatePeriod.isPending ? "Activating..." : "Activate period"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!deletePeriodTarget} onOpenChange={(open) => !open && !deletePeriod.isPending && setDeletePeriodTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete academic period</AlertDialogTitle>
             <AlertDialogDescription>Delete the empty period {deletePeriodTarget?.label}? This cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
+          <ConfirmError message={confirmError} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="delete" onClick={() => deletePeriodTarget && deletePeriod.mutate(deletePeriodTarget.id, {
-              onSuccess: () => { setDeletePeriodTarget(null); setSearchParams({}); },
-              onError: (error) => { setDeletePeriodTarget(null); setPageError(errorMessage(error, "Failed to delete period.")); },
-            })}>Delete</AlertDialogAction>
+            <AlertDialogCancel disabled={deletePeriod.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="delete"
+              disabled={deletePeriod.isPending}
+              onClick={(event) => {
+                // Stay open until the server answers, so a refusal can be shown.
+                event.preventDefault();
+                if (deletePeriodTarget) deletePeriod.mutate(deletePeriodTarget.id, {
+                  onSuccess: () => { notify("Period deleted."); setDeletePeriodTarget(null); setSearchParams({}); },
+                  onError: (error) => setConfirmError(errorMessage(error, "The period could not be deleted. Try again.")),
+                });
+              }}
+            >
+              {deletePeriod.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={!!deleteResourceTarget} onOpenChange={(open) => !open && setDeleteResourceTarget(null)}>
+      <AlertDialog open={!!deleteResourceTarget} onOpenChange={(open) => !open && !deleteResource.isPending && setDeleteResourceTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete batch resource</AlertDialogTitle>
             <AlertDialogDescription>Delete {deleteResourceTarget?.title}? This action cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
+          <ConfirmError message={confirmError} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="delete" onClick={() => deleteResourceTarget && deleteResource.mutate(deleteResourceTarget.id, {
-              onSuccess: () => setDeleteResourceTarget(null),
-              onError: (error) => { setDeleteResourceTarget(null); setPageError(errorMessage(error, "Failed to delete resource.")); },
-            })}>Delete</AlertDialogAction>
+            <AlertDialogCancel disabled={deleteResource.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="delete"
+              disabled={deleteResource.isPending}
+              onClick={(event) => {
+                // Stay open until the server answers, so a refusal can be shown.
+                event.preventDefault();
+                if (deleteResourceTarget) deleteResource.mutate(deleteResourceTarget.id, {
+                  onSuccess: () => { notify("Resource deleted."); setDeleteResourceTarget(null); },
+                  onError: (error) => setConfirmError(errorMessage(error, "The resource could not be deleted. Try again.")),
+                });
+              }}
+            >
+              {deleteResource.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

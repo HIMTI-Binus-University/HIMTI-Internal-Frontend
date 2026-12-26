@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as UtilsModule from "@/components/Utils";
@@ -6,6 +6,7 @@ import type * as UtilsModule from "@/components/Utils";
 import BatchesPage from "./index";
 
 const fixtures = vi.hoisted(() => ({
+  activate: vi.fn(),
   periods: [] as Array<{
     id: string;
     label: string;
@@ -40,7 +41,7 @@ vi.mock("@/api/batches/queries", () => {
       isError: false,
       refetch: vi.fn(),
     }),
-    useActivatePeriod: mutation,
+    useActivatePeriod: () => ({ mutate: fixtures.activate, isPending: false }),
     useCreatePeriod: mutation,
     useCreateResource: mutation,
     useDeletePeriod: mutation,
@@ -108,6 +109,7 @@ const renderPage = () =>
 
 describe("BatchesPage", () => {
   beforeEach(() => {
+    fixtures.activate.mockReset();
     fixtures.periods = [inactivePeriod];
     fixtures.resources = [resource];
   });
@@ -157,6 +159,18 @@ describe("BatchesPage", () => {
     expect(
       screen.getByRole("button", { name: "Delete Member handbook" }),
     ).toBeInTheDocument();
+  });
+
+  it("activates a period only after confirmation", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Activate period" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(fixtures.activate).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Activate period" }));
+    expect(fixtures.activate).toHaveBeenCalledOnce();
+    expect(fixtures.activate.mock.calls[0][0]).toBe(inactivePeriod.id);
   });
 
   it("does not offer activation for the active period", () => {

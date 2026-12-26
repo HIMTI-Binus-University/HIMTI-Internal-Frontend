@@ -7,10 +7,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useNotification } from "@/components/notification";
 import { Skeleton } from "@/components/ui/skeleton";
 import { publicRoutes } from "@/config/routes";
 import type { Route } from "@/types/route";
 import { authClient } from "@/utils/auth-client";
+import { signOut } from "@/utils/sign-out";
 import {
   Award,
   BadgeCheck,
@@ -65,6 +67,7 @@ const Sidebar = ({
   const location = useLocation();
   const { data: session, isPending } = authClient.useSession();
   const { data: meData } = useGetMe(!!session);
+  const notify = useNotification();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -72,11 +75,9 @@ const Sidebar = ({
   }, [isOpen, isDesktop]);
 
   const handleSignOut = async () => {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => navigate("/login"),
-      },
-    });
+    const error = await signOut();
+    if (error) notify(error, "error");
+    else navigate("/login");
   };
 
   const navRoutes = publicRoutes

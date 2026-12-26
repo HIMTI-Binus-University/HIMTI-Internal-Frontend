@@ -2,8 +2,6 @@ import {
   useMutationCreateRole,
   useMutationDeleteRole,
   useMutationUpdateRole,
-  useMutationAssignRolePermission,
-  useMutationRemoveRolePermission,
 } from "@/api/rbac/queries";
 
 export const useCreateRole = () => {
@@ -26,22 +24,6 @@ export const useDeleteRole = () => {
   return useMutationDeleteRole({
     onError: (error) => {
       console.error("Error (useDeleteRole):", error);
-    },
-  });
-};
-
-export const useAssignRolePermission = () => {
-  return useMutationAssignRolePermission({
-    onError: (error) => {
-      console.error("Error (useAssignRolePermission):", error);
-    },
-  });
-};
-
-export const useRemoveRolePermission = () => {
-  return useMutationRemoveRolePermission({
-    onError: (error) => {
-      console.error("Error (useRemoveRolePermission):", error);
     },
   });
 };

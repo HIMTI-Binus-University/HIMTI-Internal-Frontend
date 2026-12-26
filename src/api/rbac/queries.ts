@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useQuery,
   useMutation,
   useQueryClient,
@@ -209,43 +210,48 @@ export const useMutationDeleteRole = (
   });
 };
 
-export const useMutationAssignRolePermission = (
-  options?: UseMutationOptions<
-    unknown,
-    AxiosError,
-    AssignRolePermissionPayload
-  >,
-) => {
-  const queryClient = useQueryClient();
+export type RolePermissionChange = { permission: Permission; assign: boolean };
 
-  return useMutation({
-    mutationFn: (payload: AssignRolePermissionPayload) =>
-      apiClient.post(Api.roleAssignPermission, payload).then((res) => res.data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["roles"] });
-    },
-    ...options,
+/**
+ * The backend changes one permission per request, so some can fail while
+ * others are saved. Resolves with both lists instead of rejecting.
+ */
+export const saveRolePermissions = async (
+  roleId: string,
+  changes: RolePermissionChange[],
+) => {
+  const results = await Promise.allSettled(
+    changes.map(({ permission, assign }) => {
+      const payload: AssignRolePermissionPayload = {
+        roleId,
+        permissionId: permission.id,
+      };
+      return assign
+        ? apiClient.post(Api.roleAssignPermission, payload)
+        : apiClient.delete(Api.roleRemovePermission, { data: payload });
+    }),
+  );
+  const saved: RolePermissionChange[] = [];
+  const failed: (RolePermissionChange & { error: unknown })[] = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") saved.push(changes[index]);
+    else failed.push({ ...changes[index], error: result.reason });
   });
+  return { saved, failed };
 };
 
-export const useMutationRemoveRolePermission = (
-  options?: UseMutationOptions<
-    unknown,
-    AxiosError,
-    AssignRolePermissionPayload
-  >,
-) => {
+export const useSaveRolePermissions = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: AssignRolePermissionPayload) =>
-      apiClient
-        .delete(Api.roleRemovePermission, { data: payload })
-        .then((res) => res.data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["roles"] });
-    },
-    ...options,
+    mutationFn: ({
+      roleId,
+      changes,
+    }: {
+      roleId: string;
+      changes: RolePermissionChange[];
+    }) => saveRolePermissions(roleId, changes),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["roles"] }),
   });
 };
 
@@ -254,6 +260,7 @@ export const useMutationRemoveRolePermission = (
 export const useGetUsers = (
   params: RbacUserListParams = {},
   enabled: boolean = true,
+  options: { keepPrevious?: boolean } = {},
 ) => {
   const cleanParams = cleanUserListParams(params);
 
@@ -265,6 +272,7 @@ export const useGetUsers = (
         .then((res) => res.data),
     staleTime: 5 * 60 * 1000,
     enabled,
+    placeholderData: options.keepPrevious ? keepPreviousData : undefined,
   });
 };
 

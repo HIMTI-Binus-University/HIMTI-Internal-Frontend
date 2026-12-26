@@ -22,9 +22,11 @@ const NotificationContext = createContext<Notify>(() => undefined);
 export function backendMessage(cause: unknown, fallback: string) {
   if (!axios.isAxiosError(cause)) return fallback;
   const data: unknown = cause.response?.data;
-  if (!data || typeof data !== "object" || !("message" in data))
-    return fallback;
-  const message = data.message;
+  if (!data || typeof data !== "object") return fallback;
+  const { message: detail, msg } = data as { message?: unknown; msg?: unknown };
+  const message = detail ?? msg;
+  // The backend sends this for every unexpected failure; it explains nothing.
+  if (message === "Internal Server Error") return fallback;
   return typeof message === "string" && message.trim()
     ? message.trim().slice(0, 300)
     : fallback;

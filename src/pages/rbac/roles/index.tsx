@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { AxiosError } from "axios";
 
-import { PageLayout, Container, ContainerHeader, EmptyState } from "@/components/Utils";
+import { backendMessage, useNotification } from "@/components/notification";
+import { PageLayout, Container, ContainerHeader, EmptyState, ErrorState } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -26,13 +26,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { BadgeCheck, Pencil, Plus, Trash2 } from "lucide-react";
 
-import { useGetPermissions, useGetRoles } from "@/api/rbac/queries";
+import {
+  useGetPermissions,
+  useGetRoles,
+  useSaveRolePermissions,
+} from "@/api/rbac/queries";
 import {
   useCreateRole,
   useDeleteRole,
   useUpdateRole,
-  useAssignRolePermission,
-  useRemoveRolePermission,
 } from "@/hooks/rbac/roles";
 import type { Role } from "@/types/rbac";
 
@@ -45,23 +47,30 @@ const RbacRolesPage = () => {
   // Edit dialog state
   const [editTarget, setEditTarget] = useState<Role | null>(null);
   const [editRoleName, setEditRoleName] = useState("");
-  const [editStatus, setEditStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [editError, setEditError] = useState("");
+  const [savedPermissionIds, setSavedPermissionIds] = useState<Set<string>>(new Set());
+  const [draftPermissionIds, setDraftPermissionIds] = useState<Set<string>>(new Set());
 
   // Delete dialog state
   const [deactivateTarget, setDeactivateTarget] = useState<Role | null>(null);
+  const [deactivateError, setDeactivateError] = useState("");
 
-  // Track which permission toggles are pending to prevent double-clicks
-  const [pendingPermissions, setPendingPermissions] = useState<Set<string>>(new Set());
-
-  const { data: roles = [], isLoading } = useGetRoles();
-  const { data: allPermissions = [] } = useGetPermissions();
+  const {
+    data: roles = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetRoles();
+  const permissionsQuery = useGetPermissions();
+  const allPermissions = permissionsQuery.data ?? [];
+  const notify = useNotification();
 
   const createRole = useCreateRole();
   const updateRole = useUpdateRole();
   const deleteRole = useDeleteRole();
-  const assignPermission = useAssignRolePermission();
-  const removePermission = useRemoveRolePermission();
+  const savePermissions = useSaveRolePermissions();
+  const isSaving = updateRole.isPending || savePermissions.isPending;
 
   const handleCreate = () => {
     if (!newRoleName.trim()) {
@@ -72,16 +81,15 @@ const RbacRolesPage = () => {
       { roleName: newRoleName.trim() },
       {
         onSuccess: () => {
+          notify("Role added.");
           setNewRoleName("");
           setCreateError("");
           setCreateOpen(false);
         },
-        onError: (error) => {
-          const axiosError = error as AxiosError<{ message?: string }>;
+        onError: (error) =>
           setCreateError(
-            axiosError.response?.data?.message ?? "Failed to create role",
-          );
-        },
+            backendMessage(error, "The role could not be added. Try again."),
+          ),
       },
     );
   };
@@ -89,80 +97,105 @@ const RbacRolesPage = () => {
   const openEditDialog = (role: Role) => {
     setEditTarget(role);
     setEditRoleName(role.roleName);
-    setEditStatus(role.status);
     setEditError("");
-    setPendingPermissions(new Set());
+    const permissionIds = new Set(role.permissions?.map(({ id }) => id));
+    setSavedPermissionIds(permissionIds);
+    setDraftPermissionIds(permissionIds);
   };
 
-  const handleSaveEdit = () => {
-    if (!editTarget) return;
-    if (!editRoleName.trim()) {
+  const handleSaveEdit = async () => {
+    if (!editTarget || isSaving) return;
+    const roleName = editRoleName.trim();
+    if (!roleName) {
       setEditError("Role name is required");
       return;
     }
-    updateRole.mutate(
-      { id: editTarget.id, roleName: editRoleName.trim(), status: editStatus },
-      {
-        onSuccess: () => {
-          setEditTarget(null);
-        },
-        onError: (error) => {
-          const axiosError = error as AxiosError<{ message?: string }>;
-          setEditError(
-            axiosError.response?.data?.message ?? "Failed to update role",
-          );
-        },
-      },
-    );
+    setEditError("");
+
+    const isRenamed = roleName !== editTarget.roleName;
+    if (isRenamed) {
+      try {
+        await updateRole.mutateAsync({ id: editTarget.id, roleName });
+        setEditTarget({ ...editTarget, roleName });
+      } catch (error) {
+        setEditError(
+          `Nothing was saved. ${backendMessage(error, "The role name could not be changed. Try again.")}`,
+        );
+        return;
+      }
+    }
+
+    const changes = allPermissions
+      .filter(({ id }) => draftPermissionIds.has(id) !== savedPermissionIds.has(id))
+      .map((permission) => ({
+        permission,
+        assign: draftPermissionIds.has(permission.id),
+      }));
+    if (changes.length) {
+      const { saved, failed } = await savePermissions.mutateAsync({
+        roleId: editTarget.id,
+        changes,
+      });
+      // Saving again then only repeats the changes that failed.
+      setSavedPermissionIds((current) => {
+        const next = new Set(current);
+        for (const { permission, assign } of saved) {
+          if (assign) next.add(permission.id);
+          else next.delete(permission.id);
+        }
+        return next;
+      });
+      if (failed.length) {
+        const reasons = new Set(
+          failed.map(({ error }) =>
+            backendMessage(error, "The server did not accept the change."),
+          ),
+        );
+        const savedNames = [
+          ...(isRenamed ? ["role name"] : []),
+          ...saved.map(({ permission }) => permission.name),
+        ];
+        setEditError(
+          [
+            `Not saved: ${failed.map(({ permission }) => permission.name).join(", ")}.`,
+            `Reason: ${[...reasons].join("; ")}`,
+            savedNames.length
+              ? `Saved: ${savedNames.join(", ")}.`
+              : "No changes were saved.",
+          ].join("\n"),
+        );
+        return;
+      }
+    }
+
+    notify("Role saved.");
+    setEditTarget(null);
   };
 
-  const handlePermissionToggle = (permissionId: string, isCurrentlyAssigned: boolean) => {
-    if (!editTarget || pendingPermissions.has(permissionId)) return;
-
-    setPendingPermissions((prev) => new Set(prev).add(permissionId));
-
-    const mutation = isCurrentlyAssigned ? removePermission : assignPermission;
-    mutation.mutate(
-      { roleId: editTarget.id, permissionId },
-      {
-        onSuccess: () => {
-          setPendingPermissions((prev) => {
-            const next = new Set(prev);
-            next.delete(permissionId);
-            return next;
-          });
-        },
-        onError: () => {
-          setPendingPermissions((prev) => {
-            const next = new Set(prev);
-            next.delete(permissionId);
-            return next;
-          });
-        },
-      },
-    );
-  };
+  const togglePermission = (permissionId: string) =>
+    setDraftPermissionIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(permissionId)) next.add(permissionId);
+      return next;
+    });
 
   const handleDeactivate = () => {
     if (!deactivateTarget) return;
+    setDeactivateError("");
     deleteRole.mutate(
       { id: deactivateTarget.id },
       {
         onSuccess: () => {
+          notify("Role deleted.");
           setDeactivateTarget(null);
         },
+        onError: (error) =>
+          setDeactivateError(
+            backendMessage(error, "The role could not be deleted. Try again."),
+          ),
       },
     );
   };
-
-  // When editTarget is open, sync its permissions from the live roles data
-  const liveEditTarget = editTarget
-    ? roles.find((r) => r.id === editTarget.id) ?? editTarget
-    : null;
-
-  const assignedPermissionIds = new Set(
-    liveEditTarget?.permissions?.map((p) => p.id) ?? [],
-  );
 
   return (
     <PageLayout
@@ -194,7 +227,15 @@ const RbacRolesPage = () => {
             </p>
           )}
 
-          {!isLoading && roles.length === 0 && (
+          {isError && (
+            <ErrorState
+              title="Roles could not be loaded."
+              onRetry={() => void refetch()}
+              isRetrying={isFetching}
+            />
+          )}
+
+          {!isLoading && !isError && roles.length === 0 && (
             <EmptyState
               icon={BadgeCheck}
               title="No roles found"
@@ -202,12 +243,13 @@ const RbacRolesPage = () => {
             />
           )}
 
+          {roles.length > 0 && (
           <div className="-mx-5 -mb-5 divide-y divide-border border-t border-border">
             {roles.map((role) => (
-            <div key={role.id} className="flex min-h-14 items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-muted/35">
+            <div key={role.id} className="flex min-h-14 items-start justify-between sm:items-center gap-4 px-5 py-3 transition-colors hover:bg-muted/35">
                 <div className="flex flex-col gap-2 min-w-0">
-                  <div className="flex items-center gap-3">
-                    <span className="truncate text-sm font-semibold text-foreground">
+                  <div className="flex items-center gap-3 max-sm:min-h-10">
+                    <span className="text-sm font-semibold [overflow-wrap:anywhere] text-foreground">
                       {role.roleName}
                     </span>
                   </div>
@@ -230,24 +272,32 @@ const RbacRolesPage = () => {
                   <Button
                     variant="edit"
                     size="sm"
+                    className="max-sm:size-10 max-sm:px-0"
+                    aria-label={`Edit ${role.roleName}`}
                     onClick={() => openEditDialog(role)}
                   >
                     <Pencil />
-                    Edit
+                    <span className="max-sm:hidden">Edit</span>
                   </Button>
                   <Button
                     variant="delete"
                     size="sm"
-                    onClick={() => setDeactivateTarget(role)}
+                    className="max-sm:size-10 max-sm:px-0"
+                    aria-label={`Delete ${role.roleName}`}
+                    onClick={() => {
+                      setDeactivateError("");
+                      setDeactivateTarget(role);
+                    }}
                     disabled={role.status === "INACTIVE"}
                   >
                     <Trash2 />
-                    Delete
+                    <span className="max-sm:hidden">Delete</span>
                   </Button>
                 </div>
             </div>
           ))}
           </div>
+          )}
         </Container>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -273,6 +323,7 @@ const RbacRolesPage = () => {
                 id="newRoleName"
                 type="text"
                 placeholder="Registration Team"
+                maxLength={255}
                 value={newRoleName}
                 onChange={(event) => {
                   setNewRoleName(event.target.value);
@@ -301,14 +352,23 @@ const RbacRolesPage = () => {
       {/* Edit dialog */}
       <Dialog
         open={!!editTarget}
-        onOpenChange={(open) => !open && setEditTarget(null)}
+        onOpenChange={(open) => !open && !isSaving && setEditTarget(null)}
       >
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Edit Role</DialogTitle>
+            <DialogDescription>
+              Changes apply to everyone with this role when you press Save.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-5 py-2">
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSaveEdit();
+            }}
+          >
             <div>
               <Label htmlFor="editRoleName" className="mb-2">
                 Role Name
@@ -316,43 +376,47 @@ const RbacRolesPage = () => {
               <Input
                 id="editRoleName"
                 value={editRoleName}
+                maxLength={255}
+                disabled={isSaving}
                 onChange={(e) => {
                   setEditRoleName(e.target.value);
                   setEditError("");
                 }}
-                className={editError ? "border-semantic-danger" : ""}
               />
-              {editError && (
-                <p className="mt-2 text-sm text-semantic-danger">
-                  {editError}
-                </p>
-              )}
             </div>
 
-            <div>
-              <Label className="mb-3 block">Permissions</Label>
-              {allPermissions.length === 0 ? (
+            <fieldset className="min-w-0">
+              <legend className="mb-3 text-sm font-semibold leading-5 text-foreground">
+                Permissions
+              </legend>
+              {permissionsQuery.isError ? (
+                <ErrorState
+                  title="Permissions could not be loaded."
+                  onRetry={() => void permissionsQuery.refetch()}
+                  isRetrying={permissionsQuery.isFetching}
+                />
+              ) : permissionsQuery.isLoading ? (
+                <p className="text-sm text-muted-foreground">
+                  Loading permissions...
+                </p>
+              ) : allPermissions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No permissions available.
                 </p>
               ) : (
-                <div className="flex max-h-52 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
+                <div className="relative flex max-h-52 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
                   {allPermissions.map((permission) => {
-                    const isAssigned = assignedPermissionIds.has(permission.id);
-                    const isPending = pendingPermissions.has(permission.id);
                     return (
                       <label
                         key={permission.id}
-                        className={`flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted ${isPending ? "opacity-50" : ""}`}
+                        className={`flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted ${isSaving ? "opacity-50" : ""}`}
                       >
                         <Checkbox
-                          checked={isAssigned}
-                          disabled={isPending}
-                          onCheckedChange={() =>
-                            handlePermissionToggle(permission.id, isAssigned)
-                          }
+                          checked={draftPermissionIds.has(permission.id)}
+                          disabled={isSaving}
+                          onCheckedChange={() => togglePermission(permission.id)}
                         />
-                        <span className="text-sm text-foreground">
+                        <span className="min-w-0 text-sm text-foreground [overflow-wrap:anywhere]">
                           {permission.name}
                         </span>
                       </label>
@@ -360,27 +424,39 @@ const RbacRolesPage = () => {
                   })}
                 </div>
               )}
-            </div>
-          </div>
+            </fieldset>
 
+          {editError && (
+            <p role="alert" className="rounded-lg border border-semantic-danger-border bg-semantic-danger-background whitespace-pre-line px-3 py-2 text-sm text-semantic-danger [overflow-wrap:anywhere]">
+              {editError}
+            </p>
+          )}
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setEditTarget(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => setEditTarget(null)}
+            >
               Cancel
             </Button>
             <Button
-              onClick={handleSaveEdit}
-              disabled={updateRole.isPending}
+              type="submit"
+              disabled={isSaving}
             >
-              {updateRole.isPending ? "Saving..." : "Save"}
+              {isSaving ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* Delete confirmation */}
       <AlertDialog
         open={!!deactivateTarget}
-        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        onOpenChange={(open) =>
+          !open && !deleteRole.isPending && setDeactivateTarget(null)
+        }
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -391,13 +467,25 @@ const RbacRolesPage = () => {
               Users assigned to this role will lose their associated permissions.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deactivateError && (
+            <p role="alert" className="rounded-lg border border-semantic-danger-border bg-semantic-danger-background px-3 py-2 text-sm text-semantic-danger [overflow-wrap:anywhere]">
+              {deactivateError}
+            </p>
+          )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteRole.isPending}>
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeactivate}
+              onClick={(event) => {
+                // Stay open until the server answers, so a refusal can be shown.
+                event.preventDefault();
+                handleDeactivate();
+              }}
+              disabled={deleteRole.isPending}
               variant="delete"
             >
-              Delete
+              {deleteRole.isPending ? "Deleting..." : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

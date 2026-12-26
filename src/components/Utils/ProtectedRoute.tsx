@@ -4,6 +4,8 @@ import { authClient } from "@/utils/auth-client";
 import { HimtiPermission } from "@/types/route";
 import { useGetMe } from "@/api/auth/queries";
 import { needsRegistrationCompletion } from "@/utils/registration-access";
+import AccountError from "@/components/Utils/AccountError";
+import { backendMessage } from "@/components/notification";
 import { AppLoading } from "@/components/app-motion";
 
 interface ProtectedRouteProps {
@@ -21,10 +23,20 @@ export const ProtectedRoute = ({
   alternatePermissions,
   allowedRoles = noAllowedRoles,
 }: ProtectedRouteProps) => {
-  const { data: session, isPending: isSessionPending } =
-    authClient.useSession();
+  const {
+    data: session,
+    error: sessionError,
+    isPending: isSessionPending,
+    refetch: refetchSession,
+  } = authClient.useSession();
   const navigate = useNavigate();
-  const { data: meData, isLoading: isMeLoading } = useGetMe(!!session);
+  const {
+    data: meData,
+    error: meError,
+    isLoading: isMeLoading,
+    isFetching: isMeFetching,
+    refetch: refetchMe,
+  } = useGetMe(!!session);
 
   const canAccess =
     !requiredPermission ||
@@ -37,6 +49,7 @@ export const ProtectedRoute = ({
   useEffect(() => {
     if (!isPending) {
       if (!session) {
+        if (sessionError) return;
         navigate("/login", { replace: true });
       } else if (meData && needsRegistrationCompletion(meData)) {
         navigate("/complete-registration", { replace: true });
@@ -46,9 +59,32 @@ export const ProtectedRoute = ({
         navigate("/?warning=no-permissions", { replace: true });
       }
     }
-  }, [session, isPending, navigate, canAccess, meData]);
+  }, [session, sessionError, isPending, navigate, canAccess, meData]);
 
   if (isPending) return <AppLoading label="Loading HIMTI Internal Tools" />;
+
+  if (!session && sessionError) {
+    return (
+      <AccountError
+        reason="We could not check whether you are signed in. Check your connection and try again."
+        isRetrying={false}
+        onRetry={() => void refetchSession()}
+      />
+    );
+  }
+
+  if (session && !meData) {
+    return (
+      <AccountError
+        reason={backendMessage(
+          meError,
+          "Check your connection and try again. If it keeps happening, contact an administrator.",
+        )}
+        isRetrying={isMeFetching}
+        onRetry={() => void refetchMe()}
+      />
+    );
+  }
 
   // Render children jika lolos pengecekan
   const isAuthorized =

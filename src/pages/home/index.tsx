@@ -4,25 +4,23 @@ import {
   ArrowRight,
   CalendarDays,
   Link2,
-  Mail,
   UsersRound,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { useGetMe } from "@/api/auth/queries";
+import { useNotification } from "@/components/notification";
 import { Button } from "@/components/ui/button";
+import { getFirstAccessibleInternalRoute } from "@/config/routes";
 import { gsap, useGSAP } from "@/lib/motion";
 import { authClient } from "@/utils/auth-client";
+import { signOut } from "@/utils/sign-out";
 
 const tools = [
   {
     name: "URL Shortener",
     description: "Create and manage official HIMTI links.",
     icon: Link2,
-  },
-  {
-    name: "Email Blaster",
-    description: "Prepare and send organized email campaigns.",
-    icon: Mail,
   },
   {
     name: "Event Operations",
@@ -40,7 +38,12 @@ function HomePage() {
   const [searchParams] = useSearchParams();
   const { data: session, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const showNoPermissionsWarning = searchParams.get("warning") === "no-permissions";
+  const notify = useNotification();
+  const wasRefused = searchParams.get("warning") === "no-permissions" && !!session;
+  const { data: me, isLoading: isMeLoading } = useGetMe(wasRefused);
+  const showNoPermissionsWarning = wasRefused && !isMeLoading;
+  const hasNoTools =
+    !!me && !getFirstAccessibleInternalRoute(me.permissions, me.roles);
 
   useGSAP(
     () => {
@@ -81,11 +84,9 @@ function HomePage() {
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
-    try {
-      await authClient.signOut();
-    } finally {
-      setIsSigningOut(false);
-    }
+    const error = await signOut();
+    if (error) notify(error, "error");
+    setIsSigningOut(false);
   };
 
   return (
@@ -140,13 +141,14 @@ function HomePage() {
         {showNoPermissionsWarning && (
           <div
             data-page-appear
+            role="status"
             className="mt-8 flex gap-3 rounded-xl border border-semantic-warning-border bg-semantic-warning-background px-4 py-3 text-sm text-semantic-warning"
           >
             <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
-              Your account is signed in, but it does not have permission to
-              access any internal tools. Contact an administrator if this seems
-              wrong.
+              {hasNoTools
+                ? "Your account is signed in, but it does not have permission to access any internal tools. Contact an administrator if this seems wrong."
+                : "Your account cannot open that page. The other tools you have access to still work. Contact an administrator if this seems wrong."}
             </p>
           </div>
         )}
@@ -209,7 +211,7 @@ function HomePage() {
                   <li
                     key={name}
                     data-tool-card
-                    className="min-w-0 rounded-xl border border-white/10 bg-white/10 p-4 will-change-transform"
+                    className="min-w-0 rounded-xl border border-white/10 bg-white/10 p-4 will-change-transform sm:[&:last-child:nth-child(odd)]:col-span-2"
                   >
                     <Icon
                       aria-hidden="true"

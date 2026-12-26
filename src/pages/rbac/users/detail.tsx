@@ -4,37 +4,36 @@ import { useParams } from "react-router-dom";
 
 import { useGetMe } from "@/api/auth/queries";
 import { useGetRoles, useGetUser } from "@/api/rbac/queries";
-import { Container, PageLayout } from "@/components/Utils";
+import { Container, ErrorState, PageLayout } from "@/components/Utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { backendMessage, useNotification } from "@/components/notification";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAssignUserRole, useRemoveUserRole } from "@/hooks/rbac/users";
 import type { UserStatus } from "@/types/rbac";
 
 const DetailPage = () => {
   const { userId = "" } = useParams();
-  const { data: user, isLoading, isError, refetch } = useGetUser(userId);
+  const { data: user, error, isLoading, isError, isFetching, refetch } = useGetUser(userId);
   const { data: me } = useGetMe();
   const canManageRoles = me?.permissions.includes("manage_roles") ?? false;
-  const { data: roles = [] } = useGetRoles(canManageRoles);
+  const rolesQuery = useGetRoles(canManageRoles);
+  const roles = rolesQuery.data ?? [];
+  const notify = useNotification();
   const assignRole = useAssignUserRole();
   const removeRole = useRemoveUserRole();
   const [pendingRoles, setPendingRoles] = useState<Set<string>>(new Set());
-  const [roleMessage, setRoleMessage] = useState("");
 
   if (isError) {
     return (
       <PageLayout icon={UserRound} title="User detail" backTo="/rbac/users">
         <Container>
-          <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <p className="text-sm text-semantic-danger">
-              This user could not be loaded.
-            </p>
-            <Button size="sm" variant="outline" onClick={() => refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="This user could not be loaded."
+            description={backendMessage(error, "Check your connection.")}
+            onRetry={() => void refetch()}
+            isRetrying={isFetching}
+          />
         </Container>
       </PageLayout>
     );
@@ -52,12 +51,16 @@ const DetailPage = () => {
 
   const toggleRole = (roleId: string, assigned: boolean) => {
     if (pendingRoles.has(roleId)) return;
-    setRoleMessage("");
     setPendingRoles((current) => new Set(current).add(roleId));
     (assigned ? removeRole : assignRole).mutate(
       { userId: user.id, roleId },
       {
-        onError: () => setRoleMessage("This role could not be updated."),
+        onSuccess: () => notify(assigned ? "Role removed." : "Role added."),
+        onError: (roleError) =>
+          notify(
+            backendMessage(roleError, "The role could not be changed. Try again."),
+            "error",
+          ),
         onSettled: () =>
           setPendingRoles((current) => {
             const next = new Set(current);
@@ -80,10 +83,10 @@ const DetailPage = () => {
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <h2 className="truncate text-xl font-semibold text-foreground">
+              <h2 className="[overflow-wrap:anywhere] text-xl font-semibold text-foreground">
                 {user.name}
               </h2>
-              <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{user.email}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -95,8 +98,8 @@ const DetailPage = () => {
         </div>
       </Container>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <div className="min-w-0 space-y-6">
           <DetailSection title="Identity and contact">
             <DetailItem label="Full name" value={user.name} />
             <DetailItem
@@ -119,7 +122,7 @@ const DetailPage = () => {
             />
             <DetailItem label="Phone number" value={user.phoneNumber} />
             <DetailItem label="LINE ID" value={user.lineId} />
-            <DetailItem label="Profile image URL" value={user.image} breakAll />
+            <DetailItem label="Profile image URL" value={user.image} />
           </DetailSection>
 
           <DetailSection title="Membership">
@@ -147,7 +150,7 @@ const DetailPage = () => {
           </DetailSection>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Container>
             <h2 className="font-semibold">Roles</h2>
             {canManageRoles ? (
@@ -171,6 +174,14 @@ const DetailPage = () => {
                     );
                   })}
                 </div>
+              ) : rolesQuery.isError ? (
+                <ErrorState
+                  title="Roles could not be loaded."
+                  onRetry={() => void rolesQuery.refetch()}
+                  isRetrying={rolesQuery.isFetching}
+                />
+              ) : rolesQuery.isLoading ? (
+                <p className="mt-3 text-sm text-muted-foreground">Loading roles...</p>
               ) : (
                 <p className="mt-3 text-sm text-muted-foreground">No roles available.</p>
               )
@@ -186,11 +197,6 @@ const DetailPage = () => {
                 You cannot change your own roles.
               </p>
             )}
-            {roleMessage && (
-              <p role="status" className="mt-3 text-sm text-semantic-danger">
-                {roleMessage}
-              </p>
-            )}
           </Container>
 
           <Container>
@@ -198,7 +204,7 @@ const DetailPage = () => {
             {user.permissions.length ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 {user.permissions.map((permission) => (
-                  <Badge key={permission.id} variant="neutral">
+                  <Badge key={permission.id} variant="neutral" className="[overflow-wrap:anywhere]">
                     {permission.name}
                   </Badge>
                 ))}
@@ -248,18 +254,16 @@ const DetailItem = ({
   value,
   badge,
   badgeVariant,
-  breakAll = false,
 }: {
   label: string;
   value: string | null | undefined;
   badge?: string;
   badgeVariant?: "success" | "warning";
-  breakAll?: boolean;
 }) => (
-  <div>
+  <div className="min-w-0">
     <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-    <dd className={`mt-1 flex flex-wrap items-center gap-2 text-sm font-medium ${breakAll ? "break-all" : ""}`}>
-      {value || "-"}
+    <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{value || "-"}</span>
       {badge && <Badge variant={badgeVariant}>{badge}</Badge>}
     </dd>
   </div>
