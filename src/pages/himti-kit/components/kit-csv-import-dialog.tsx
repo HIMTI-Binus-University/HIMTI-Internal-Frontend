@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Plus,
@@ -13,16 +12,17 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { backendMessage } from "@/components/notification";
+import { kitError } from "../kit-error";
+import { FormError, KitDialogDescription, KitDialogFooter } from "./kit-feedback";
 import {
   findDuplicateKeys,
+  importLimitError,
   normalizeKey,
   parseImportRows,
   type ImportField,
@@ -96,6 +96,7 @@ export function KitCsvImportDialog({
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // Lets the same file be chosen again after fixing it.
     if (!file) return;
     setFileName(file.name);
     const reader = new FileReader();
@@ -104,6 +105,7 @@ export function KitCsvImportDialog({
       setCsvText(text);
       parseContent(text);
     };
+    reader.onerror = () => setParseError(`Could not read ${file.name}. Try choosing it again.`);
     reader.readAsText(file);
   };
 
@@ -131,21 +133,21 @@ export function KitCsvImportDialog({
   const validRows = rows.filter((_, i) => Object.keys(rowErrors[i]).length === 0);
   const existingCount = rows.filter((row) => existingKeySet.has(normalizeKey(row[keyField] ?? ""))).length;
   const invalidCount = rows.length - validRows.length;
+  const limitError = importLimitError(validRows.length);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (validRows.length === 0) {
-      setParseError("No valid rows to import. Fix or remove the rows marked in red.");
-      return;
-    }
+    if (validRows.length === 0 || limitError) return;
     try {
       await onSubmit(validRows);
       resetState();
       onOpenChange(false);
     } catch (err) {
-      console.error(`[HIMTI-KIT:Import] Failed to import ${itemLabel}:`, err);
-      setSubmitError(backendMessage(err, `Failed to import ${itemLabel.toLowerCase()}. Please check backend connection.`));
+      setSubmitError(
+        kitError(err, "Nothing was imported. Check your connection and try again.", (i) => validRows[i]?.[keyField])
+          .message
+      );
     }
   };
 
@@ -153,6 +155,7 @@ export function KitCsvImportDialog({
     <Dialog
       open={open}
       onOpenChange={(isOpen) => {
+        if (isLoading) return;
         if (!isOpen) resetState();
         onOpenChange(isOpen);
       }}
@@ -162,13 +165,13 @@ export function KitCsvImportDialog({
           rows.length > 0 ? "sm:max-w-[960px]" : "sm:max-w-[560px]"
         }`}
       >
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-3">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+            <KitDialogDescription>{description}</KitDialogDescription>
           </DialogHeader>
 
-          <div className="-mx-1 mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
+          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
             {rows.length === 0 ? (
               <>
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 p-4 text-center transition-colors hover:border-primary/50">
@@ -179,7 +182,7 @@ export function KitCsvImportDialog({
                   <p className="text-[11px] text-muted-foreground">
                     Supports columns: <code>{columnsHint}</code>
                   </p>
-                  <label className="mt-2.5 inline-flex cursor-pointer items-center gap-1 rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80">
+                  <label className="mt-2.5 inline-flex cursor-pointer items-center gap-1 rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:bg-secondary/80">
                     <span>Browse File</span>
                     <input
                       type="file"
@@ -263,9 +266,9 @@ export function KitCsvImportDialog({
                   Edit cells to fix the rows marked in red, or remove them. Rows that still have errors are skipped on import.
                 </p>
 
-                <div className="overflow-x-auto rounded-lg border border-border bg-card p-1.5 text-xs">
-                  <table className="w-full min-w-[760px] text-left">
-                    <thead>
+                <div className="overflow-x-auto rounded-lg border border-border bg-card p-1.5 text-xs max-sm:p-0">
+                  <table className="w-full text-left max-sm:block sm:min-w-[760px]">
+                    <thead className="max-sm:hidden">
                       <tr className="border-b border-border text-[11px] text-muted-foreground">
                         <th className="w-8 pb-1.5 pl-2">#</th>
                         <th className="w-16 pb-1.5 px-1 text-center">Status</th>
@@ -277,14 +280,14 @@ export function KitCsvImportDialog({
                         <th className="w-10 pb-1.5 text-right pr-2">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/60">
+                    <tbody className="divide-y divide-border/60 max-sm:block">
                       {rows.map((row, idx) => {
                         const errors = rowErrors[idx];
                         const messages = Object.values(errors);
                         return (
-                          <tr key={idx} className="group align-top hover:bg-muted/30 transition-colors">
+                          <tr key={idx} className="group align-top transition-colors hover:bg-muted/30 max-sm:grid max-sm:grid-cols-[auto_1fr_auto] max-sm:items-center max-sm:p-2">
                             <td className="py-1.5 pl-2 text-[11px] text-muted-foreground font-mono">{idx + 1}</td>
-                            <td className="py-1.5 px-1 text-center">
+                            <td className="py-1.5 px-1 text-center max-sm:text-left">
                               {messages.length === 0 ? (
                                 <Badge
                                   variant="outline"
@@ -305,7 +308,10 @@ export function KitCsvImportDialog({
                             {columns.map((col) => {
                               const error = errors[col.key];
                               return (
-                                <td key={col.key} className="py-1.5 px-2">
+                                <td key={col.key} className="py-1.5 px-2 max-sm:col-span-3">
+                                  <span aria-hidden="true" className="mb-1 block text-[11px] text-muted-foreground sm:hidden">
+                                    {col.label}
+                                  </span>
                                   <Input
                                     value={row[col.key] ?? ""}
                                     onChange={(e) => handleRowChange(idx, col.key, e.target.value)}
@@ -313,7 +319,7 @@ export function KitCsvImportDialog({
                                     aria-label={`Row ${idx + 1} ${col.label}`}
                                     aria-invalid={Boolean(error)}
                                     title={error ?? row[col.key]}
-                                    className={`h-7 text-xs ${
+                                    className={`h-9 text-xs sm:h-7 ${
                                       error ? "border-destructive bg-destructive/5 text-destructive" : ""
                                     }`}
                                   />
@@ -323,18 +329,10 @@ export function KitCsvImportDialog({
                                 </td>
                               );
                             })}
-                            <td className="py-1.5 text-right pr-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleDeleteRow(idx)}
-                                className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                title="Delete row"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                <span className="sr-only">Delete</span>
-                              </Button>
+                            <td className="py-1.5 text-right pr-2 max-sm:col-start-3 max-sm:row-start-1">
+                              <IconButton size="sm" tone="danger" label={`Delete row ${idx + 1}`} onClick={() => handleDeleteRow(idx)}>
+                                <Trash2 />
+                              </IconButton>
                             </td>
                           </tr>
                         );
@@ -345,42 +343,20 @@ export function KitCsvImportDialog({
               </div>
             )}
 
-            {parseError && (
-              <div className="flex items-center gap-2 rounded-lg border border-semantic-danger-border bg-semantic-danger-background p-2.5 text-xs text-semantic-danger">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{parseError}</span>
-              </div>
-            )}
-
-            {submitError && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-semantic-danger-border bg-semantic-danger-background p-3 text-xs text-semantic-danger">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>{submitError}</span>
-              </div>
-            )}
+            <FormError message={parseError} />
           </div>
 
-          <DialogFooter className="mt-4 shrink-0 border-t border-border pt-4">
-            {invalidCount > 0 && (
-              <span className="mr-auto self-center text-[11px] text-muted-foreground">
-                {invalidCount} {invalidCount === 1 ? "row" : "rows"} will be skipped
-              </span>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                resetState();
-                onOpenChange(false);
-              }}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isLoading || validRows.length === 0}>
-              {isLoading ? "Processing..." : `Import ${validRows.length} ${itemLabel}`}
-            </Button>
-          </DialogFooter>
+          <KitDialogFooter
+            error={submitError ?? limitError}
+            note={invalidCount > 0 ? `${invalidCount} ${invalidCount === 1 ? "row" : "rows"} will be skipped` : null}
+            submitLabel={`Import ${validRows.length} ${itemLabel}`}
+            isLoading={isLoading}
+            disabled={validRows.length === 0 || !!limitError}
+            onCancel={() => {
+              resetState();
+              onOpenChange(false);
+            }}
+          />
         </form>
       </DialogContent>
     </Dialog>

@@ -2,14 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import apiClient from "@/config/api-client";
 import { Api } from "@/constants/api";
-import {
-  getStoredAttendees,
-  getStoredResources,
-  getStoredSoftwares,
-  setStoredAttendees,
-  setStoredResources,
-  setStoredSoftwares,
-} from "@/data/himti-kit";
 import type { components } from "@/generated/openapi";
 import type { ApiDataResponse } from "@/types/batches";
 import {
@@ -25,10 +17,6 @@ import {
   type UpdateHimtiKitSoftwareInput,
   type HimtiKitAppearanceConfig,
 } from "@/types/himti-kit";
-
-// Set to false to interact with real backend database.
-// Falls back gracefully to mock storage if backend is offline.
-export const FORCE_MOCK_HIMTI_KIT = false;
 
 // ==========================================
 // Backend response shapes
@@ -117,7 +105,8 @@ export const transformResourceUpdatePayload = (payload: UpdateHimtiKitResourceIn
   const result: Record<string, unknown> = {};
   if (payload.title !== undefined) result.title = payload.title.trim();
   if (payload.description !== undefined) {
-    result.description = payload.description?.trim() || undefined;
+    // An empty string clears the description; leaving it out would keep the old one.
+    result.description = payload.description?.trim() ?? "";
   }
   if (payload.majors !== undefined) {
     result.majors = toBackendMajors(payload.majors);
@@ -169,483 +158,156 @@ export const transformBackendAttendee = (raw: BackendAttendee): HimtiKitAttendee
 });
 
 export const himtiKitQueryKeys = {
-  resources: (search?: string) => ["himti-kit-resources", search ?? ""] as const,
-  softwares: (search?: string) => ["himti-kit-softwares", search ?? ""] as const,
-  attendees: (search?: string) => ["himti-kit-attendees", search ?? ""] as const,
-  appearance: () => ["himti-kit-appearance"] as const,
+  resources: ["himti-kit-resources"] as const,
+  softwares: ["himti-kit-softwares"] as const,
+  attendees: ["himti-kit-attendees"] as const,
+  appearance: ["himti-kit-appearance"] as const,
+};
+
+// Fail straight away when the browser is offline. By default React Query waits
+// silently for the connection, which looks like a save that never ends.
+const networkMode = "always" as const;
+
+/** Runs a change and refreshes the list it belongs to. Failures reach the caller. */
+const useKitMutation = <TInput, TResult>(
+  queryKey: readonly string[],
+  mutationFn: (input: TInput) => Promise<TResult>
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode,
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
+  });
 };
 
 // ==========================================
-// HIMTI KIT Resources (Materi/Rangkuman)
+// HIMTI KIT Resources (Learning Materials)
 // ==========================================
 
-export const useGetHimtiKitResources = (search?: string) =>
+export const useGetHimtiKitResources = () =>
   useQuery({
-    queryKey: himtiKitQueryKeys.resources(search),
+    networkMode,
+    queryKey: himtiKitQueryKeys.resources,
     queryFn: async () => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const data = getStoredResources();
-        if (!search) return data;
-        return data.filter(
-          (item) =>
-            item.title.toLowerCase().includes(search.toLowerCase()) ||
-            (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
-        );
-      }
-
-      try {
-        const response = await apiClient.get<ApiDataResponse<BackendResource[]>>(
-          Api.himtiKitResources,
-          { params: search ? { search } : undefined }
-        );
-        const data = (response.data?.data || []).map(transformBackendResource);
-        return data;
-      } catch (error) {
-        console.warn(
-          "%c[HIMTI-KIT:Materials] Backend GET unavailable, using mock storage:",
-          "color: #f59e0b; font-weight: bold;",
-          error
-        );
-        return getStoredResources();
-      }
+      const response = await apiClient.get<ApiDataResponse<BackendResource[]>>(Api.himtiKitResources);
+      return response.data.data.map(transformBackendResource);
     },
   });
 
-export const useCreateHimtiKitResource = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: CreateHimtiKitResourceInput) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredResources();
-        const newResource: HimtiKitResource = {
-          id: `res-${Date.now()}`,
-          ...payload,
-          createdAt: new Date().toISOString(),
-        };
-        setStoredResources([newResource, ...current]);
-        return newResource;
-      }
-
-      try {
-        const backendPayload = transformResourceCreatePayload(payload);
-        const response = await apiClient.post<ApiDataResponse<BackendResource>>(
-          Api.himtiKitResources,
-          backendPayload
-        );
-        return transformBackendResource(response.data?.data);
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Materials] Failed to create in Backend, fallback to mock storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        const current = getStoredResources();
-        const newResource: HimtiKitResource = {
-          id: `res-${Date.now()}`,
-          ...payload,
-          createdAt: new Date().toISOString(),
-        };
-        setStoredResources([newResource, ...current]);
-        return newResource;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-resources"] });
-    },
+export const useCreateHimtiKitResource = () =>
+  useKitMutation(himtiKitQueryKeys.resources, async (payload: CreateHimtiKitResourceInput) => {
+    const response = await apiClient.post<ApiDataResponse<BackendResource>>(
+      Api.himtiKitResources,
+      transformResourceCreatePayload(payload)
+    );
+    return transformBackendResource(response.data.data);
   });
-};
 
-export const useUpdateHimtiKitResource = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, ...payload }: UpdateHimtiKitResourceInput & { id: string }) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredResources();
-        const updated = current.map((item) =>
-          item.id === id ? { ...item, ...payload, updatedAt: new Date().toISOString() } : item
-        );
-        setStoredResources(updated);
-        return updated.find((item) => item.id === id)!;
-      }
-
-      try {
-        const url = Api.himtiKitResource.replace(":id", id);
-        const backendPayload = transformResourceUpdatePayload(payload);
-        const response = await apiClient.patch<ApiDataResponse<BackendResource>>(url, backendPayload);
-        return transformBackendResource(response.data?.data);
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Materials] Failed to update in Backend, fallback to mock storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        const current = getStoredResources();
-        const updated = current.map((item) =>
-          item.id === id ? { ...item, ...payload, updatedAt: new Date().toISOString() } : item
-        );
-        setStoredResources(updated);
-        return updated.find((item) => item.id === id)!;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-resources"] });
-    },
-  });
-};
-
-export const useDeleteHimtiKitResource = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredResources();
-        const filtered = current.filter((item) => item.id !== id);
-        setStoredResources(filtered);
-        return;
-      }
-
-      try {
-        const url = Api.himtiKitResource.replace(":id", id);
-        await apiClient.delete<ApiDataResponse<void>>(url);
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Materials] Failed to delete in Backend, fallback to mock storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        const current = getStoredResources();
-        setStoredResources(current.filter((item) => item.id !== id));
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-resources"] });
-    },
-  });
-};
-
-// Mock-mode bulk import: skips keys that already exist, mirroring the backend.
-const appendNew = <T>(current: T[], rows: T[], key: (row: T) => string) => {
-  const existing = new Set(current.map((row) => key(row).trim().toLowerCase()));
-  const fresh = rows.filter((row) => !existing.has(key(row).trim().toLowerCase()));
-  return { next: [...fresh, ...current], created: fresh.length };
-};
-
-export const useImportHimtiKitResources = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: CreateHimtiKitResourceInput[]): Promise<HimtiKitBulkImportResult> => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const now = new Date().toISOString();
-        const rows = payload.map((p, i) => ({ id: `res-${Date.now()}-${i}`, ...p, createdAt: now }));
-        const { next, created } = appendNew(getStoredResources(), rows, (r) => r.title);
-        setStoredResources(next);
-        return { totalSubmitted: payload.length, totalCreated: created, totalSkipped: payload.length - created, skipped: [] };
-      }
-
-      const response = await apiClient.post<ApiDataResponse<HimtiKitBulkImportResult>>(
-        Api.himtiKitResourceBulk,
-        { resources: payload.map(transformResourceCreatePayload) }
+export const useUpdateHimtiKitResource = () =>
+  useKitMutation(
+    himtiKitQueryKeys.resources,
+    async ({ id, ...payload }: UpdateHimtiKitResourceInput & { id: string }) => {
+      const response = await apiClient.patch<ApiDataResponse<BackendResource>>(
+        Api.himtiKitResource.replace(":id", id),
+        transformResourceUpdatePayload(payload)
       );
-      return response.data?.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-resources"] });
-    },
+      return transformBackendResource(response.data.data);
+    }
+  );
+
+export const useDeleteHimtiKitResource = () =>
+  useKitMutation(himtiKitQueryKeys.resources, async (id: string) => {
+    await apiClient.delete(Api.himtiKitResource.replace(":id", id));
   });
-};
+
+export const useImportHimtiKitResources = () =>
+  useKitMutation(himtiKitQueryKeys.resources, async (payload: CreateHimtiKitResourceInput[]) => {
+    const response = await apiClient.post<ApiDataResponse<HimtiKitBulkImportResult>>(
+      Api.himtiKitResourceBulk,
+      { resources: payload.map(transformResourceCreatePayload) }
+    );
+    return response.data.data;
+  });
 
 // ==========================================
 // HIMTI KIT Softwares (Software Directory)
 // ==========================================
 
-export const useGetHimtiKitSoftwares = (search?: string) =>
+export const useGetHimtiKitSoftwares = () =>
   useQuery({
-    queryKey: himtiKitQueryKeys.softwares(search),
+    networkMode,
+    queryKey: himtiKitQueryKeys.softwares,
     queryFn: async () => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const data = getStoredSoftwares();
-        if (!search) return data;
-        return data.filter(
-          (item) =>
-            item.name.toLowerCase().includes(search.toLowerCase()) ||
-            item.description.toLowerCase().includes(search.toLowerCase())
-        );
-      }
-
-      try {
-        const response = await apiClient.get<ApiDataResponse<BackendSoftware[]>>(
-          Api.himtiKitSoftwares,
-          { params: search ? { search } : undefined }
-        );
-        const data = (response.data?.data || []).map(transformBackendSoftware);
-        return data;
-      } catch (error) {
-        console.warn(
-          "%c[HIMTI-KIT:Software] Backend GET unavailable, using mock storage:",
-          "color: #f59e0b; font-weight: bold;",
-          error
-        );
-        return getStoredSoftwares();
-      }
+      const response = await apiClient.get<ApiDataResponse<BackendSoftware[]>>(Api.himtiKitSoftwares);
+      return response.data.data.map(transformBackendSoftware);
     },
   });
 
-export const useCreateHimtiKitSoftware = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: CreateHimtiKitSoftwareInput) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredSoftwares();
-        const newSoftware: HimtiKitSoftware = {
-          id: `soft-${Date.now()}`,
-          ...payload,
-          createdAt: new Date().toISOString(),
-        };
-        setStoredSoftwares([newSoftware, ...current]);
-        return newSoftware;
-      }
-
-      try {
-        const backendPayload = transformSoftwareCreatePayload(payload);
-        const response = await apiClient.post<ApiDataResponse<BackendSoftware>>(
-          Api.himtiKitSoftwares,
-          backendPayload
-        );
-        return transformBackendSoftware(response.data?.data);
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Software] Failed to create in Backend, fallback to mock storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        const current = getStoredSoftwares();
-        const newSoftware: HimtiKitSoftware = {
-          id: `soft-${Date.now()}`,
-          ...payload,
-          createdAt: new Date().toISOString(),
-        };
-        setStoredSoftwares([newSoftware, ...current]);
-        return newSoftware;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-softwares"] });
-    },
+export const useCreateHimtiKitSoftware = () =>
+  useKitMutation(himtiKitQueryKeys.softwares, async (payload: CreateHimtiKitSoftwareInput) => {
+    const response = await apiClient.post<ApiDataResponse<BackendSoftware>>(
+      Api.himtiKitSoftwares,
+      transformSoftwareCreatePayload(payload)
+    );
+    return transformBackendSoftware(response.data.data);
   });
-};
 
-export const useUpdateHimtiKitSoftware = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, ...payload }: UpdateHimtiKitSoftwareInput & { id: string }) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredSoftwares();
-        const updated = current.map((item) =>
-          item.id === id ? { ...item, ...payload, updatedAt: new Date().toISOString() } : item
-        );
-        setStoredSoftwares(updated);
-        return updated.find((item) => item.id === id)!;
-      }
-
-      try {
-        const url = Api.himtiKitSoftware.replace(":id", id);
-        const backendPayload = transformSoftwareUpdatePayload(payload);
-        const response = await apiClient.patch<ApiDataResponse<BackendSoftware>>(url, backendPayload);
-        return transformBackendSoftware(response.data?.data);
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Software] Failed to update in Backend, fallback to mock storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        const current = getStoredSoftwares();
-        const updated = current.map((item) =>
-          item.id === id ? { ...item, ...payload, updatedAt: new Date().toISOString() } : item
-        );
-        setStoredSoftwares(updated);
-        return updated.find((item) => item.id === id)!;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-softwares"] });
-    },
-  });
-};
-
-export const useDeleteHimtiKitSoftware = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredSoftwares();
-        setStoredSoftwares(current.filter((item) => item.id !== id));
-        return;
-      }
-
-      try {
-        const url = Api.himtiKitSoftware.replace(":id", id);
-        await apiClient.delete<ApiDataResponse<void>>(url);
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Software] Failed to delete in Backend, fallback to mock storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        const current = getStoredSoftwares();
-        setStoredSoftwares(current.filter((item) => item.id !== id));
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-softwares"] });
-    },
-  });
-};
-
-export const useImportHimtiKitSoftwares = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: CreateHimtiKitSoftwareInput[]): Promise<HimtiKitBulkImportResult> => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const now = new Date().toISOString();
-        const rows = payload.map((p, i) => ({ id: `soft-${Date.now()}-${i}`, ...p, createdAt: now }));
-        const { next, created } = appendNew(getStoredSoftwares(), rows, (r) => r.name);
-        setStoredSoftwares(next);
-        return { totalSubmitted: payload.length, totalCreated: created, totalSkipped: payload.length - created, skipped: [] };
-      }
-
-      const response = await apiClient.post<ApiDataResponse<HimtiKitBulkImportResult>>(
-        Api.himtiKitSoftwareBulk,
-        { software: payload.map(transformSoftwareCreatePayload) }
+export const useUpdateHimtiKitSoftware = () =>
+  useKitMutation(
+    himtiKitQueryKeys.softwares,
+    async ({ id, ...payload }: UpdateHimtiKitSoftwareInput & { id: string }) => {
+      const response = await apiClient.patch<ApiDataResponse<BackendSoftware>>(
+        Api.himtiKitSoftware.replace(":id", id),
+        transformSoftwareUpdatePayload(payload)
       );
-      return response.data?.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-softwares"] });
-    },
+      return transformBackendSoftware(response.data.data);
+    }
+  );
+
+export const useDeleteHimtiKitSoftware = () =>
+  useKitMutation(himtiKitQueryKeys.softwares, async (id: string) => {
+    await apiClient.delete(Api.himtiKitSoftware.replace(":id", id));
   });
-};
+
+export const useImportHimtiKitSoftwares = () =>
+  useKitMutation(himtiKitQueryKeys.softwares, async (payload: CreateHimtiKitSoftwareInput[]) => {
+    const response = await apiClient.post<ApiDataResponse<HimtiKitBulkImportResult>>(
+      Api.himtiKitSoftwareBulk,
+      { software: payload.map(transformSoftwareCreatePayload) }
+    );
+    return response.data.data;
+  });
 
 // ==========================================
 // HIMTI KIT Attendees (TECHNO Access Gate)
 // ==========================================
 
-export const useGetHimtiKitAttendees = (search?: string) =>
+export const useGetHimtiKitAttendees = () =>
   useQuery({
-    queryKey: himtiKitQueryKeys.attendees(search),
+    networkMode,
+    queryKey: himtiKitQueryKeys.attendees,
     queryFn: async () => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const data = getStoredAttendees();
-        if (!search) return data;
-        const q = search.toLowerCase().trim();
-        return data.filter(
-          (item) => item.name.toLowerCase().includes(q) || item.nim.toLowerCase().includes(q)
-        );
-      }
-
-      const response = await apiClient.get<ApiDataResponse<BackendAttendee[]>>(
-        Api.himtiKitAttendees,
-        { params: search ? { search } : undefined }
-      );
-      const data = (response.data?.data || []).map(transformBackendAttendee);
-      return data;
+      const response = await apiClient.get<ApiDataResponse<BackendAttendee[]>>(Api.himtiKitAttendees);
+      return response.data.data.map(transformBackendAttendee);
     },
   });
 
-export const upsertAttendeesInMemory = (
-  current: HimtiKitAttendee[],
-  payload: CreateHimtiKitAttendeeInput[]
-): HimtiKitAttendee[] => {
-  const existingMap = new Map(current.map((a) => [a.nim.trim().toLowerCase(), a]));
-  const now = new Date().toISOString();
-
-  // Deduplicate incoming payload: if the same NIM appears multiple times, the last entry takes precedence
-  const payloadMap = new Map<string, CreateHimtiKitAttendeeInput>();
-  for (const item of payload) {
-    const key = item.nim.trim().toLowerCase();
-    if (key) {
-      payloadMap.set(key, item);
-    }
-  }
-
-  // 1. Update existing attendees whose NIM matches any in the payload with the new name
-  const updatedCurrent = current.map((att) => {
-    const key = att.nim.trim().toLowerCase();
-    const match = payloadMap.get(key);
-    if (match) {
-      return {
-        ...att,
-        name: match.name.trim(),
-        updatedAt: now,
-      };
-    }
-    return att;
+export const useAddHimtiKitAttendees = () =>
+  useKitMutation(himtiKitQueryKeys.attendees, async (payload: CreateHimtiKitAttendeeInput[]) => {
+    const response = await apiClient.post<ApiDataResponse<BackendBulkImportResult>>(
+      Api.himtiKitAttendeeBulk,
+      { attendees: payload.map((p) => ({ name: p.name.trim(), nim: p.nim.trim() })) }
+    );
+    return response.data.data;
   });
 
-  // 2. Add brand new attendees that did not exist before
-  const newAttendees: HimtiKitAttendee[] = [];
-  let idx = 0;
-  for (const [key, item] of payloadMap.entries()) {
-    if (!existingMap.has(key)) {
-      newAttendees.push({
-        id: `att-${Date.now()}-${idx++}`,
-        name: item.name.trim(),
-        nim: item.nim.trim(),
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-  }
-
-  return [...newAttendees, ...updatedCurrent];
-};
-
-export const useAddHimtiKitAttendees = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: CreateHimtiKitAttendeeInput[]) => {
-      const sanitizedAttendees = payload.map((p) => ({
-        name: p.name.trim(),
-        nim: p.nim.trim(),
-      }));
-
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredAttendees();
-        const updated = upsertAttendeesInMemory(current, sanitizedAttendees);
-        setStoredAttendees(updated);
-        return updated;
-      }
-
-
-      const response = await apiClient.post<ApiDataResponse<BackendBulkImportResult>>(
-        Api.himtiKitAttendeeBulk,
-        { attendees: sanitizedAttendees }
-      );
-      return response.data?.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-attendees"] });
-    },
+export const useDeleteHimtiKitAttendee = () =>
+  useKitMutation(himtiKitQueryKeys.attendees, async (id: string) => {
+    await apiClient.delete(Api.himtiKitAttendee.replace(":id", id));
   });
-};
-
-export const useDeleteHimtiKitAttendee = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        const current = getStoredAttendees();
-        setStoredAttendees(current.filter((item) => item.id !== id));
-        return;
-      }
-
-      const url = Api.himtiKitAttendee.replace(":id", id);
-      await apiClient.delete<ApiDataResponse<void>>(url);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["himti-kit-attendees"] });
-    },
-  });
-};
 
 // ==========================================
 // HIMTI KIT Appearance (Public Portal Branding)
@@ -681,116 +343,51 @@ export const transformAppearancePayload = (payload: HimtiKitAppearanceConfig) =>
   blurIntensity: Math.round(payload.blurLevel),
 });
 
-const APPEARANCE_STORAGE_KEY = "himti_kit_appearance_config_v4";
-
-export const getStoredAppearanceConfig = (): HimtiKitAppearanceConfig => {
-  if (typeof window === "undefined") return DEFAULT_APPEARANCE_CONFIG;
-  const stored = localStorage.getItem(APPEARANCE_STORAGE_KEY);
-  if (!stored) return DEFAULT_APPEARANCE_CONFIG;
-  try {
-    return { ...DEFAULT_APPEARANCE_CONFIG, ...JSON.parse(stored) };
-  } catch {
-    return DEFAULT_APPEARANCE_CONFIG;
-  }
-};
-
-export const setStoredAppearanceConfig = (config: HimtiKitAppearanceConfig) => {
-  if (typeof window !== "undefined") {
-    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(config));
-  }
-};
-
 export const useGetHimtiKitAppearance = () =>
   useQuery({
-    queryKey: himtiKitQueryKeys.appearance(),
-    queryFn: async (): Promise<HimtiKitAppearanceConfig> => {
-      if (FORCE_MOCK_HIMTI_KIT) {
-        return getStoredAppearanceConfig();
-      }
-
-      try {
-        const response = await apiClient.get<ApiDataResponse<BackendAppearance>>(
-          Api.himtiKitAppearance
-        );
-        if (response.data?.data) {
-          const transformed = transformBackendAppearance(response.data.data);
-          setStoredAppearanceConfig(transformed);
-          return transformed;
-        }
-        return getStoredAppearanceConfig();
-      } catch (error) {
-        console.warn(
-          "%c[HIMTI-KIT:Appearance] Backend GET unavailable, using local storage:",
-          "color: #f59e0b; font-weight: bold;",
-          error
-        );
-        return getStoredAppearanceConfig();
-      }
+    networkMode,
+    queryKey: himtiKitQueryKeys.appearance,
+    queryFn: async () => {
+      const response = await apiClient.get<ApiDataResponse<BackendAppearance>>(Api.himtiKitAppearance);
+      return transformBackendAppearance(response.data.data);
     },
   });
 
-export const useUpdateHimtiKitAppearance = () => {
+const useAppearanceMutation = <TInput>(mutationFn: (input: TInput) => Promise<HimtiKitAppearanceConfig>) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: HimtiKitAppearanceConfig): Promise<HimtiKitAppearanceConfig> => {
-      setStoredAppearanceConfig(payload);
-
-      if (FORCE_MOCK_HIMTI_KIT) {
-        return payload;
-      }
-
-      try {
-        const backendPayload = transformAppearancePayload(payload);
-        const response = await apiClient.patch<ApiDataResponse<BackendAppearance>>(
-          Api.himtiKitAppearance,
-          backendPayload
-        );
-        const transformed = transformBackendAppearance(response.data?.data);
-        return transformed;
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Appearance] Failed to sync to Backend, saved to local storage fallback:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        return payload;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: himtiKitQueryKeys.appearance() });
-    },
+    networkMode,
+    mutationFn,
+    // The answer is the saved version, so show it without asking again.
+    onSuccess: (saved) => queryClient.setQueryData(himtiKitQueryKeys.appearance, saved),
   });
 };
 
-export const useResetHimtiKitAppearance = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (): Promise<HimtiKitAppearanceConfig> => {
-      setStoredAppearanceConfig(DEFAULT_APPEARANCE_CONFIG);
-
-      if (FORCE_MOCK_HIMTI_KIT) {
-        return DEFAULT_APPEARANCE_CONFIG;
-      }
-
-      try {
-        const response = await apiClient.post<ApiDataResponse<BackendAppearance>>(
-          Api.himtiKitAppearanceReset
-        );
-        const transformed = transformBackendAppearance(response.data?.data);
-        return transformed;
-      } catch (error) {
-        console.error(
-          "%c[HIMTI-KIT:Appearance] Backend appearance reset unavailable, reset in local storage:",
-          "color: #ef4444; font-weight: bold;",
-          error
-        );
-        return DEFAULT_APPEARANCE_CONFIG;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: himtiKitQueryKeys.appearance() });
-    },
+export const useUpdateHimtiKitAppearance = () =>
+  useAppearanceMutation(async (payload: HimtiKitAppearanceConfig) => {
+    const response = await apiClient.patch<ApiDataResponse<BackendAppearance>>(
+      Api.himtiKitAppearance,
+      transformAppearancePayload(payload)
+    );
+    return transformBackendAppearance(response.data.data);
   });
+
+export const useResetHimtiKitAppearance = () =>
+  useAppearanceMutation(async () => {
+    const response = await apiClient.post<ApiDataResponse<BackendAppearance>>(Api.himtiKitAppearanceReset);
+    return transformBackendAppearance(response.data.data);
+  });
+
+/**
+ * Earlier versions kept unsaved KIT changes in the browser and showed them as if
+ * they were on the server. Remove those leftovers.
+ */
+export const clearLegacyKitStorage = () => {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => /^himti_kit_(mock|appearance_config)_/.test(key))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Storage can be blocked by the browser; then there is nothing to clear.
+  }
 };
-
-

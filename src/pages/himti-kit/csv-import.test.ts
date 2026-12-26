@@ -3,6 +3,7 @@ import materialsCsv from "./__fixtures__/learning_materials.csv?raw";
 import softwareCsv from "./__fixtures__/software.csv?raw";
 import attendeesCsv from "./__fixtures__/techno_participants.sample.csv?raw";
 import {
+  parseAttendeeRows,
   RESOURCE_IMPORT_FIELDS,
   SOFTWARE_IMPORT_FIELDS,
   findDuplicateKeys,
@@ -118,5 +119,37 @@ describe("techno_participants.csv shape", () => {
   it("rejects NIMs with letters", () => {
     expect(isValidNim("26021111a1")).toBe(false);
     expect(isValidNim("2602 111111")).toBe(true);
+  });
+});
+
+describe("parseAttendeeRows", () => {
+  const jane = { name: "Doe, Jane", nim: "2602111111" };
+
+  it.each([
+    ["quoted, with a header", 'Name,NIM\n"Doe, Jane",2602111111'],
+    ["quoted, without a header", '"Doe, Jane",2602111111'],
+    ["unquoted, with a header", "Name,NIM\nDoe, Jane,2602111111"],
+    ["unquoted, without a header", "Doe, Jane,2602111111"],
+    ["NIM first", 'NIM,Name\n2602111111,"Doe, Jane"'],
+    ["NIM first, unquoted", "NIM,Name\n2602111111,Doe, Jane"],
+    ["semicolons", "Nama;NIM\nDoe, Jane;2602111111"],
+    ["trailing empty cells", 'Name,NIM\n"Doe, Jane",2602111111,,'],
+  ])("reads a name with a comma: %s", (_, text) => {
+    expect(parseAttendeeRows(text)).toEqual([jane]);
+  });
+
+  it("does not take a student called Nimas for a header", () => {
+    expect(parseAttendeeRows("Nimas Putri,2602111112")).toEqual([{ name: "Nimas Putri", nim: "2602111112" }]);
+  });
+
+  it("ignores extra columns and accepts a list of only NIMs", () => {
+    expect(parseAttendeeRows("Email,Name,NIM\na@example.com,Alya,26 02")).toEqual([{ name: "Alya", nim: "2602" }]);
+    expect(parseAttendeeRows("Alya,2602,Data Science")).toEqual([{ name: "Alya", nim: "2602" }]);
+    expect(parseAttendeeRows("NIM\n2602")).toEqual([{ name: "Student 2602", nim: "2602" }]);
+    expect(parseAttendeeRows("2602\n2603")).toHaveLength(2);
+  });
+
+  it("keeps a row without a NIM so it can be fixed", () => {
+    expect(parseAttendeeRows("Name,NIM\nAlya,")).toEqual([{ name: "Alya", nim: "" }]);
   });
 });

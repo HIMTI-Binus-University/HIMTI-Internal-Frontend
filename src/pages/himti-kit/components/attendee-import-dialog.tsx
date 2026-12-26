@@ -16,16 +16,16 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { backendMessage } from "@/components/notification";
 import type { CreateHimtiKitAttendeeInput, HimtiKitAttendee } from "@/types/himti-kit";
-import { isValidNim } from "../csv-import";
+import { importLimitError, isValidNim, parseAttendeeRows } from "../csv-import";
+import { kitError } from "../kit-error";
+import { FormError, KitDialogDescription, KitDialogFooter } from "./kit-feedback";
 
 interface AttendeeImportDialogProps {
   open: boolean;
@@ -49,6 +49,8 @@ export function AttendeeImportDialog({
   // Manual Form State
   const [name, setName] = useState("");
   const [nim, setNim] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [nimError, setNimError] = useState<string | null>(null);
 
   // CSV Import State
   const [csvText, setCsvText] = useState("");
@@ -60,6 +62,8 @@ export function AttendeeImportDialog({
   const resetState = () => {
     setName("");
     setNim("");
+    setNameError(null);
+    setNimError(null);
     setCsvText("");
     setParsedRows([]);
     setParseError(null);
@@ -69,71 +73,16 @@ export function AttendeeImportDialog({
 
   const parseCsvContent = (content: string) => {
     setParseError(null);
-    const lines = content
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-
-    if (lines.length === 0) {
-      setParsedRows([]);
-      return;
+    const rows = parseAttendeeRows(content);
+    if (content.trim() && rows.length === 0) {
+      setParseError("Could not find any students. Expected columns: Name, NIM.");
     }
-
-    const results: CreateHimtiKitAttendeeInput[] = [];
-
-    // Check if first line is a header
-    let startIndex = 0;
-    let nameIndex = 0;
-    let nimIndex = 1;
-
-    // Detect delimiter
-    const delimiter = lines[0].includes("\t")
-      ? "\t"
-      : lines[0].includes(";")
-      ? ";"
-      : ",";
-
-    const headerParts = lines[0].split(delimiter).map((h) => h.trim().toLowerCase());
-    if (headerParts.some((h) => h.includes("nim") || h.includes("name") || h.includes("nama"))) {
-      startIndex = 1;
-      const foundNimIndex = headerParts.findIndex((h) => h.includes("nim") || h.includes("id"));
-      const foundNameIndex = headerParts.findIndex(
-        (h) => h.includes("name") || h.includes("nama")
-      );
-
-      if (foundNimIndex !== -1) nimIndex = foundNimIndex;
-      if (foundNameIndex !== -1) nameIndex = foundNameIndex;
-    }
-
-    for (let i = startIndex; i < lines.length; i++) {
-      const parts = lines[i].split(delimiter).map((p) => p.replace(/^["']|["']$/g, "").trim());
-      if (parts.length >= 2) {
-        const rowName = parts[nameIndex] || parts[0];
-        const rowNim = parts[nimIndex] || parts[1];
-        if (rowNim) {
-          results.push({
-            name: rowName || `Student ${rowNim}`,
-            nim: rowNim.replace(/\s+/g, ""),
-          });
-        }
-      } else if (parts.length === 1 && parts[0]) {
-        // Only NIM provided
-        results.push({
-          name: `Student (${parts[0]})`,
-          nim: parts[0].replace(/\s+/g, ""),
-        });
-      }
-    }
-
-    if (results.length === 0) {
-      setParseError("Could not detect valid Name and NIM from the provided CSV.");
-    }
-
-    setParsedRows(results);
+    setParsedRows(rows);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // Lets the same file be chosen again after fixing it.
     if (!file) return;
 
     setFileName(file.name);
@@ -143,6 +92,7 @@ export function AttendeeImportDialog({
       setCsvText(text);
       parseCsvContent(text);
     };
+    reader.onerror = () => setParseError(`Could not read ${file.name}. Try choosing it again.`);
     reader.readAsText(file);
   };
 
@@ -229,14 +179,26 @@ export function AttendeeImportDialog({
     return { newCount: n, updateCount: u };
   }, [parsedRows, existingNimMap]);
 
+  const skippedCount = parsedRows.length - validRowsCount;
+  const limitError = mode === "csv" ? importLimitError(validRowsCount) : null;
+
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setSubmitError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
 
     try {
       if (mode === "manual") {
-        if (!name.trim() || !isValidNim(nim)) {
-          setSubmitError("NIM must contain digits only.");
+        const missingName = name.trim() ? null : "Enter the student's full name.";
+        const wrongNim = isValidNim(nim) ? null : nim.trim() ? "NIM must contain digits only." : "Enter the student's NIM.";
+        setNameError(missingName);
+        setNimError(wrongNim);
+        if (missingName || wrongNim) {
+          document.getElementById(missingName ? "attendee-name" : "attendee-nim")?.focus();
           return;
         }
         const single = [{ name: name.trim(), nim: nim.trim().replace(/\s+/g, "") }];
@@ -251,20 +213,14 @@ export function AttendeeImportDialog({
           }))
           .filter((r) => r.name.length > 0 && isValidNim(r.nim));
 
-        if (cleaned.length === 0) {
-          setParseError("No valid rows to import. Please make sure at least one row has Name and NIM.");
-          return;
-        }
+        if (cleaned.length === 0 || limitError) return;
 
         await onSubmit(cleaned);
         resetState();
         onOpenChange(false);
       }
     } catch (err) {
-      console.error("[HIMTI-KIT:Attendees] Failed to save attendees to backend:", err);
-      setSubmitError(
-        backendMessage(err, "Failed to save attendee(s) to database. Please check backend connection.")
-      );
+      setSubmitError(kitError(err).message);
     }
   };
 
@@ -272,6 +228,7 @@ export function AttendeeImportDialog({
     <Dialog
       open={open}
       onOpenChange={(isOpen) => {
+        if (isLoading) return;
         if (!isOpen) resetState();
         onOpenChange(isOpen);
       }}
@@ -281,29 +238,30 @@ export function AttendeeImportDialog({
           mode === "csv" && parsedRows.length > 0 ? "sm:max-w-[680px]" : "sm:max-w-[560px]"
         }`}
       >
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-3">
           <DialogHeader>
             <DialogTitle>Add Eligible TECHNO Attendees</DialogTitle>
-            <DialogDescription>
+            <KitDialogDescription>
               Authorize students by adding their student identifier (NIM) for HIMTI-KIT authentication access.
-            </DialogDescription>
+            </KitDialogDescription>
           </DialogHeader>
 
-          <div className="-mx-1 mt-4 min-h-0 flex-1 overflow-y-auto px-1">
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
           {/* Revamped Mode Selector - Interactive Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             {/* Manual Entry Option */}
             <button
               type="button"
-              onClick={() => setMode("manual")}
-              className={`group relative flex items-start gap-3 rounded-xl border p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              aria-pressed={mode === "manual"}
+              onClick={() => changeMode("manual")}
+              className={`group relative flex items-center gap-2 rounded-xl border p-2 sm:items-start sm:gap-3 sm:p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 mode === "manual"
                   ? "border-primary bg-primary/[0.04] ring-1 ring-primary shadow-sm"
                   : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
               }`}
             >
               <div
-                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors ${
+                className={`grid h-7 w-7 shrink-0 place-items-center sm:h-8 sm:w-8 rounded-lg transition-colors ${
                   mode === "manual"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "bg-muted text-muted-foreground group-hover:text-foreground"
@@ -318,7 +276,7 @@ export function AttendeeImportDialog({
                     Manual Entry
                   </span>
                   <div
-                    className={`h-3.5 w-3.5 rounded-full border grid place-items-center transition-all ${
+                    className={`h-3.5 w-3.5 shrink-0 rounded-full border grid place-items-center transition-all ${
                       mode === "manual"
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-muted-foreground/30 bg-transparent"
@@ -327,7 +285,7 @@ export function AttendeeImportDialog({
                     {mode === "manual" && <Check className="h-2 w-2 stroke-[3]" />}
                   </div>
                 </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground max-sm:hidden">
                   Add an individual student with name &amp; NIM.
                 </p>
               </div>
@@ -336,15 +294,16 @@ export function AttendeeImportDialog({
             {/* CSV / Bulk Import Option */}
             <button
               type="button"
-              onClick={() => setMode("csv")}
-              className={`group relative flex items-start gap-3 rounded-xl border p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              aria-pressed={mode === "csv"}
+              onClick={() => changeMode("csv")}
+              className={`group relative flex items-center gap-2 rounded-xl border p-2 sm:items-start sm:gap-3 sm:p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 mode === "csv"
                   ? "border-primary bg-primary/[0.04] ring-1 ring-primary shadow-sm"
                   : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
               }`}
             >
               <div
-                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors ${
+                className={`grid h-7 w-7 shrink-0 place-items-center sm:h-8 sm:w-8 rounded-lg transition-colors ${
                   mode === "csv"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "bg-muted text-muted-foreground group-hover:text-foreground"
@@ -361,13 +320,13 @@ export function AttendeeImportDialog({
                     </span>
                     <Badge
                       variant="outline"
-                      className="h-4 px-1 text-[9px] font-bold tracking-wider uppercase border-primary/30 text-primary bg-primary/10"
+                      className="h-4 px-1 text-[9px] font-bold tracking-wider uppercase max-sm:hidden border-primary/30 text-primary bg-primary/10"
                     >
                       Batch
                     </Badge>
                   </div>
                   <div
-                    className={`h-3.5 w-3.5 rounded-full border grid place-items-center transition-all ${
+                    className={`h-3.5 w-3.5 shrink-0 rounded-full border grid place-items-center transition-all ${
                       mode === "csv"
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-muted-foreground/30 bg-transparent"
@@ -376,14 +335,14 @@ export function AttendeeImportDialog({
                     {mode === "csv" && <Check className="h-2 w-2 stroke-[3]" />}
                   </div>
                 </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground max-sm:hidden">
                   Upload CSV or paste rows to review &amp; edit.
                 </p>
               </div>
             </button>
           </div>
 
-          <div className="py-4">
+          <div className="pt-4">
             {mode === "manual" ? (
               /* ================= MANUAL ENTRY FORM ================= */
               <div className="space-y-4">
@@ -395,9 +354,21 @@ export function AttendeeImportDialog({
                     id="attendee-name"
                     placeholder="e.g. Alya Putri"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameError(null);
+                    }}
                     required
+                    aria-invalid={!!nameError}
+                    aria-describedby={nameError ? "attendee-name-error" : undefined}
+                    className={nameError ? "border-destructive focus-visible:ring-destructive/20" : ""}
                   />
+                  {nameError && (
+                    <p id="attendee-name-error" role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+                      <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                      <span>{nameError}</span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -408,12 +379,26 @@ export function AttendeeImportDialog({
                     id="attendee-nim"
                     placeholder="e.g. 2602111111"
                     value={nim}
-                    onChange={(e) => setNim(e.target.value)}
+                    inputMode="numeric"
+                    onChange={(e) => {
+                      setNim(e.target.value);
+                      setNimError(null);
+                    }}
                     required
+                    aria-invalid={!!nimError}
+                    aria-describedby={nimError ? "attendee-nim-error" : undefined}
+                    className={nimError ? "border-destructive focus-visible:ring-destructive/20" : ""}
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    This NIM will be validated when the student signs into the public HIMTI-KIT portal.
-                  </p>
+                  {nimError ? (
+                    <p id="attendee-nim-error" role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+                      <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                      <span>{nimError}</span>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      This NIM will be validated when the student signs into the public HIMTI-KIT portal.
+                    </p>
+                  )}
                 </div>
 
                 {existingMatch && (
@@ -446,7 +431,7 @@ export function AttendeeImportDialog({
                       <p className="text-[11px] text-muted-foreground">
                         Supports columns: <code>Name, NIM</code> or <code>NIM, Name</code>
                       </p>
-                      <label className="mt-2.5 inline-flex cursor-pointer items-center gap-1 rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80">
+                      <label className="mt-2.5 inline-flex cursor-pointer items-center gap-1 rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:bg-secondary/80">
                         <span>Browse File</span>
                         <input
                           type="file"
@@ -537,9 +522,9 @@ export function AttendeeImportDialog({
                     </p>
 
                     {/* Editable Table */}
-                    <div className="rounded-lg border border-border bg-card p-1.5 text-xs">
-                      <table className="w-full text-left">
-                        <thead>
+                    <div className="rounded-lg border border-border bg-card p-1.5 text-xs max-sm:p-0">
+                      <table className="w-full text-left max-sm:block">
+                        <thead className="max-sm:hidden">
                           <tr className="border-b border-border text-[11px] text-muted-foreground">
                             <th className="w-8 pb-1.5 pl-2">#</th>
                             <th className="w-16 pb-1.5 px-1 text-center">Status</th>
@@ -548,7 +533,7 @@ export function AttendeeImportDialog({
                             <th className="w-10 pb-1.5 text-right pr-2">Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border/60">
+                        <tbody className="divide-y divide-border/60 max-sm:block">
                           {parsedRows.map((row, idx) => {
                             const trimmedNim = row.nim.trim().replace(/\s+/g, "");
                             const isDuplicate = duplicateNims.has(row.nim.trim());
@@ -558,12 +543,20 @@ export function AttendeeImportDialog({
                             const isUpdate = Boolean(existingForThisRow);
 
                             return (
-                              <tr key={idx} className="group hover:bg-muted/30 transition-colors">
+                              <tr key={idx} className="group transition-colors hover:bg-muted/30 max-sm:grid max-sm:grid-cols-[auto_1fr_auto] max-sm:items-center max-sm:p-1.5">
                                 <td className="py-1.5 pl-2 text-[11px] text-muted-foreground font-mono">
                                   {idx + 1}
                                 </td>
-                                <td className="py-1.5 px-1 text-center">
-                                  {isUpdate ? (
+                                <td className="py-1.5 px-1 text-center max-sm:text-left">
+                                  {isNimInvalid || isNameEmpty ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-destructive/40 text-destructive bg-destructive/10 text-[9px] px-1.5 py-0 h-4 font-medium whitespace-nowrap"
+                                      title={isNimInvalid ? "NIM must contain digits only" : "Name is required"}
+                                    >
+                                      Skip
+                                    </Badge>
+                                  ) : isUpdate ? (
                                     <Badge
                                       variant="outline"
                                       className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[9px] px-1.5 py-0 h-4 font-medium whitespace-nowrap"
@@ -580,13 +573,15 @@ export function AttendeeImportDialog({
                                     </Badge>
                                   )}
                                 </td>
-                                <td className="py-1.5 px-2">
+                                <td className="py-1 px-2 max-sm:col-span-3 sm:py-1.5">
                                   <Input
                                     value={row.nim}
                                     onChange={(e) => handleRowChange(idx, "nim", e.target.value)}
                                     placeholder="NIM"
+                                    aria-label={`Row ${idx + 1} NIM`}
+                                    aria-invalid={isNimInvalid || isDuplicate}
                                     title={isNimInvalid ? "NIM must contain digits only" : undefined}
-                                    className={`h-7 text-xs font-mono font-medium ${
+                                    className={`h-9 text-xs sm:h-7 font-mono font-medium ${
                                       isDuplicate
                                         ? "border-destructive/60 bg-destructive/5 text-destructive focus-visible:ring-destructive"
                                         : isNimInvalid
@@ -595,34 +590,28 @@ export function AttendeeImportDialog({
                                     }`}
                                   />
                                 </td>
-                                <td className="py-1.5 px-2">
+                                <td className="py-1 px-2 max-sm:col-span-3 sm:py-1.5">
                                   <Input
                                     value={row.name}
                                     onChange={(e) => handleRowChange(idx, "name", e.target.value)}
+                                    aria-label={`Row ${idx + 1} student full name`}
+                                    aria-invalid={isNameEmpty}
                                     placeholder={
                                       existingForThisRow
                                         ? `Update (was: ${existingForThisRow.name})`
                                         : "Student Name"
                                     }
-                                    className={`h-7 text-xs ${
+                                    className={`h-9 text-xs sm:h-7 ${
                                       isNameEmpty
                                         ? "border-destructive bg-destructive/5 text-destructive"
                                         : ""
                                     }`}
                                   />
                                 </td>
-                                <td className="py-1.5 text-right pr-2">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleDeleteRow(idx)}
-                                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                    title="Delete row"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                    <span className="sr-only">Delete</span>
-                                  </Button>
+                                <td className="py-1.5 text-right pr-2 max-sm:col-start-3 max-sm:row-start-1">
+                                  <IconButton size="sm" tone="danger" label={`Delete row ${idx + 1}`} onClick={() => handleDeleteRow(idx)}>
+                                    <Trash2 />
+                                  </IconButton>
                                 </td>
                               </tr>
                             );
@@ -651,58 +640,34 @@ export function AttendeeImportDialog({
                 )}
 
                 {/* Parse Error Notification */}
-                {parseError && (
-                  <div className="flex items-center gap-2 rounded-lg border border-semantic-danger-border bg-semantic-danger-background p-2.5 text-xs text-semantic-danger">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{parseError}</span>
-                  </div>
-                )}
+                <FormError message={parseError} />
               </div>
             )}
           </div>
 
-          {/* Submit Error Notification */}
-          {submitError && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-semantic-danger-border bg-semantic-danger-background p-3 text-xs text-semantic-danger">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{submitError}</span>
-            </div>
-          )}
-
           </div>
 
-          <DialogFooter className="mt-4 shrink-0 border-t border-border pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                resetState();
-                onOpenChange(false);
-              }}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                isLoading ||
-                (mode === "manual"
-                  ? !name.trim() || !nim.trim()
-                  : validRowsCount === 0)
-              }
-            >
-              {isLoading
-                ? "Processing..."
-                : mode === "manual"
+          <KitDialogFooter
+            error={submitError ?? limitError}
+            note={
+              mode === "csv" && skippedCount > 0
+                ? `${skippedCount} ${skippedCount === 1 ? "row" : "rows"} will be skipped`
+                : null
+            }
+            submitLabel={
+              mode === "manual"
                 ? existingMatch
                   ? "Update Attendee Name"
                   : "Add Attendee"
-                : updateCount > 0
-                ? `Import & Update ${validRowsCount} Attendees (${updateCount} Updates)`
-                : `Import ${validRowsCount} Attendees`}
-            </Button>
-          </DialogFooter>
+                : `Import ${validRowsCount} ${validRowsCount === 1 ? "Attendee" : "Attendees"}`
+            }
+            isLoading={isLoading}
+            disabled={mode === "csv" && (validRowsCount === 0 || !!limitError)}
+            onCancel={() => {
+              resetState();
+              onOpenChange(false);
+            }}
+          />
         </form>
       </DialogContent>
     </Dialog>

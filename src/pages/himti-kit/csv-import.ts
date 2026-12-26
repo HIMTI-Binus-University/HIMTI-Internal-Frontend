@@ -1,6 +1,7 @@
 import {
   BINUS_IT_MAJORS,
   MAJOR_TO_BACKEND_ENUM,
+  type CreateHimtiKitAttendeeInput,
   type CreateHimtiKitResourceInput,
   type CreateHimtiKitSoftwareInput,
 } from "@/types/himti-kit";
@@ -17,10 +18,11 @@ export interface ImportField {
 }
 
 /** Parses CSV text (quoted fields, "" escapes, CRLF) into trimmed cells. Blank lines are dropped. */
-export const parseCsv = (text: string): string[][] => {
+export const parseCsv = (text: string, delimiters = ["\t", ",", ";"]): string[][] => {
   const content = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const firstLine = content.split(/\r?\n/, 1)[0] ?? "";
-  const delimiter = firstLine.includes("\t") ? "\t" : firstLine.includes(",") ? "," : ";";
+  // The first of `delimiters` found outside quotes in the first line wins.
+  const firstLine = (content.split(/\r?\n/, 1)[0] ?? "").replace(/"[^"]*"/g, "");
+  const delimiter = delimiters.find((d) => firstLine.includes(d)) ?? ",";
 
   const rows: string[][] = [];
   let row: string[] = [];
@@ -127,6 +129,53 @@ export const isHttpUrl = (value: string): boolean => {
 };
 
 export const isValidNim = (nim: string): boolean => /^\d+$/.test(nim.trim().replace(/\s+/g, ""));
+
+/**
+ * Reads attendees from CSV text. Without a header row the columns are Name, NIM.
+ * A comma inside a name works with quotes ("Doe, Jane") and, when the NIM shows
+ * where the name ends, without them.
+ */
+export const parseAttendeeRows = (text: string): CreateHimtiKitAttendeeInput[] => {
+  const table = parseCsv(text, ["\t", ";", ","]);
+  if (table.length === 0) return [];
+
+  const header = table[0].map((cell) => cell.toLowerCase());
+  // A student called "Nimas" is not a header: real headers hold no NIM.
+  const hasHeader = !table[0].some(isValidNim) && header.some((h) => /nim|name|nama/.test(h));
+  const find = (pattern: RegExp) => (hasHeader ? header.findIndex((h) => pattern.test(h)) : -1);
+  const foundNim = find(/nim/) !== -1 ? find(/nim/) : find(/\bid\b/);
+  const foundName = find(/name|nama/);
+  const nimIndex = foundNim !== -1 ? foundNim : foundName === 1 ? 0 : 1;
+  const nameIndex = foundName !== -1 ? foundName : nimIndex === 0 ? 1 : 0;
+  const columnCount = hasHeader ? header.length : 2;
+
+  return table.slice(hasHeader ? 1 : 0).map((row) => {
+    const cells = [...row];
+    // Only a NIM on this line.
+    if (cells.length === 1 && isValidNim(cells[0])) cells.splice(nameIndex, 0, "");
+
+    while (cells.length > columnCount && !cells[cells.length - 1]) cells.pop();
+    const extra = cells.length - columnCount;
+    const nimAfterMerge = nimIndex > nameIndex ? nimIndex + extra : nimIndex;
+    if (extra > 0 && isValidNim(cells[nimAfterMerge]) && (hasHeader || !isValidNim(cells[nimIndex]))) {
+      cells.splice(nameIndex, extra + 1, cells.slice(nameIndex, nameIndex + extra + 1).join(", "));
+    }
+
+    const nim = (cells[nimIndex] ?? "").replace(/\s+/g, "");
+    return { name: cells[nameIndex] || (nim ? `Student ${nim}` : ""), nim };
+  });
+};
+
+/** The backend accepts at most this many rows in one import. */
+export const IMPORT_MAX_ROWS = 500;
+
+export const importLimitError = (rowCount: number): string | null => {
+  const extra = rowCount - IMPORT_MAX_ROWS;
+  if (extra <= 0) return null;
+  return `You can import up to ${IMPORT_MAX_ROWS} rows at once, and this import has ${rowCount}. Remove ${extra} ${
+    extra === 1 ? "row" : "rows"
+  } or split the file into smaller ones.`;
+};
 
 export const normalizeKey = (value: string) => value.trim().toLowerCase();
 

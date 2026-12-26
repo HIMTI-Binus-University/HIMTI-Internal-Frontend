@@ -41,7 +41,7 @@ export const BACKEND_ENUM_TO_MAJOR: Record<string, string> = {
 };
 
 export const MAJOR_SHORT_LABELS: Record<string, string> = {
-  "ALL": "All Jurusan",
+  "ALL": "All Majors",
   "All Majors": "All Majors",
   "Computer Science": "Computer Science (CS)",
   "Mobile Application and Technology": "Mobile (MAT)",
@@ -69,7 +69,7 @@ export const MAJOR_SHORT_LABELS: Record<string, string> = {
 export interface HimtiKitResource {
   id: string;
   title: string;
-  majors: string[]; // Jurusan display names (e.g. Computer Science, Data Science)
+  majors: string[]; // Major display names (e.g. Computer Science, Data Science)
   coverImageUrl?: string | null;
   resourceUrl: string;
   downloadUrl?: string; // Backend field alias

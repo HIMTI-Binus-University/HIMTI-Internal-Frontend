@@ -12,6 +12,7 @@ describe("HimtiKit Form Dialogs - Download Link Validation", () => {
       render(
         <ResourceFormDialog
           open={true}
+          defaultMajor="Data Science"
           onOpenChange={vi.fn()}
           onSubmit={handleSubmit}
         />

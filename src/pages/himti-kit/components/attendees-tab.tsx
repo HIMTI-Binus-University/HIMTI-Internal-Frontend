@@ -1,27 +1,24 @@
 import { useState, useMemo } from "react";
-import { AlertCircle, Plus, RotateCcw, Trash2, UserCheck, UsersRound } from "lucide-react";
+import { Plus, Trash2, UserCheck, UsersRound } from "lucide-react";
 import {
   useAddHimtiKitAttendees,
   useDeleteHimtiKitAttendee,
   useGetHimtiKitAttendees,
 } from "@/api/himti-kit/queries";
 import { backendMessage, useNotification } from "@/components/notification";
-import { Container, EmptyState, SearchField } from "@/components/Utils";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Container, EmptyState, ErrorState, SearchField } from "@/components/Utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CreateHimtiKitAttendeeInput, HimtiKitAttendee } from "@/types/himti-kit";
 import { AttendeeImportDialog } from "./attendee-import-dialog";
+import { KitConfirmDialog } from "./kit-feedback";
+
+const dateAdded = (value?: string) =>
+  value
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value))
+    : "Initial Setup";
 
 export function AttendeesTab() {
   const [search, setSearch] = useState("");
@@ -29,7 +26,7 @@ export function AttendeesTab() {
   const [deleteTarget, setDeleteTarget] = useState<HimtiKitAttendee | null>(null);
   const notify = useNotification();
 
-  const { data: attendees = [], isLoading, isError, error, refetch } = useGetHimtiKitAttendees();
+  const { data: attendees = [], isLoading, isError, error, isFetching, refetch } = useGetHimtiKitAttendees();
   const addMutation = useAddHimtiKitAttendees();
   const deleteMutation = useDeleteHimtiKitAttendee();
 
@@ -42,23 +39,14 @@ export function AttendeesTab() {
   }, [attendees, search]);
 
   const handleImportSubmit = async (payload: CreateHimtiKitAttendeeInput[]) => {
-    await addMutation.mutateAsync(payload);
+    const { totalCreated, totalUpdated } = await addMutation.mutateAsync(payload);
+    notify(`Added ${totalCreated} and updated ${totalUpdated} authorized students.`);
   };
 
   const handleDeleteConfirm = async () => {
-    if (deleteTarget) {
-      try {
-        await deleteMutation.mutateAsync(deleteTarget.id);
-        notify(`Successfully removed ${deleteTarget.name} from authorized attendees.`, "success");
-        setDeleteTarget(null);
-      } catch (err) {
-        console.error("[HIMTI-KIT:Dashboard] Delete failed:", err);
-        notify(
-          backendMessage(err, "Failed to remove attendee. Please verify backend connection."),
-          "error"
-        );
-      }
-    }
+    if (!deleteTarget) return;
+    await deleteMutation.mutateAsync(deleteTarget.id);
+    notify(`Removed ${deleteTarget.name} from authorized attendees.`);
   };
 
   return (
@@ -76,13 +64,19 @@ export function AttendeesTab() {
           />
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
           <Badge
             variant={isError ? "destructive" : "secondary"}
             className="px-3 py-1.5 text-xs font-semibold gap-1.5"
           >
             <UsersRound className="h-3.5 w-3.5" />
-            <span>{isError ? "Database Unavailable" : `${attendees.length} Authorized Students`}</span>
+            {isError ? (
+              <span>Unavailable</span>
+            ) : (
+              <span className="whitespace-nowrap">
+                {isLoading ? "..." : attendees.length} <span className="max-sm:hidden">Authorized </span>Students
+              </span>
+            )}
           </Badge>
 
           <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1.5">
@@ -101,29 +95,12 @@ export function AttendeesTab() {
             ))}
           </div>
         ) : isError ? (
-          <div className="flex flex-col items-center justify-center p-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-semantic-danger-background text-semantic-danger border border-semantic-danger-border mb-4">
-              <AlertCircle className="h-6 w-6" />
-            </div>
-            <h3 className="text-base font-semibold text-foreground">
-              Failed to load attendee records
-            </h3>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              {backendMessage(
-                error,
-                "Unable to reach the backend database. Please check your network connection or server status."
-              )}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              className="mt-4 gap-2"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Retry</span>
-            </Button>
-          </div>
+          <ErrorState
+            title="Could not load the attendee records."
+            description={backendMessage(error, "Check your connection and try again.")}
+            onRetry={refetch}
+            isRetrying={isFetching}
+          />
         ) : filteredAttendees.length === 0 ? (
           <div className="p-8">
             <EmptyState
@@ -141,11 +118,15 @@ export function AttendeesTab() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th className="px-6 py-3.5">NIM (Student Identifier)</th>
-                  <th className="px-6 py-3.5">Student Name</th>
-                  <th className="px-6 py-3.5">Authorized Status</th>
-                  <th className="px-6 py-3.5">Date Added</th>
-                  <th className="px-6 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3.5 sm:px-6">
+                    NIM<span className="max-sm:hidden"> (Student Identifier)</span>
+                  </th>
+                  <th className="px-2 py-3.5 sm:px-6">Student Name</th>
+                  <th className="px-6 py-3.5 max-sm:hidden">Authorized Status</th>
+                  <th className="px-6 py-3.5 max-sm:hidden">Date Added</th>
+                  <th className="py-3.5 pl-2 pr-4 text-right sm:px-6">
+                    <span className="max-sm:sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-card">
@@ -154,37 +135,32 @@ export function AttendeesTab() {
                     key={student.id}
                     className="transition-colors hover:bg-muted/20"
                   >
-                    <td className="whitespace-nowrap px-6 py-4 font-mono font-medium text-foreground">
+                    <td className="whitespace-nowrap px-4 py-4 align-top font-mono sm:px-6 sm:align-middle font-medium text-foreground">
                       {student.nim}
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 font-medium text-foreground">
+                    <td className="px-2 py-4 font-medium text-foreground [overflow-wrap:anywhere] sm:px-6">
                       {student.name}
+                      <span className="block text-xs font-normal text-muted-foreground sm:hidden">
+                        Added {dateAdded(student.createdAt)}
+                      </span>
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4">
+                    <td className="whitespace-nowrap px-6 py-4 max-sm:hidden">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-semantic-success-background px-2.5 py-0.5 text-xs font-medium text-semantic-success">
                         <span className="h-1.5 w-1.5 rounded-full bg-semantic-success" />
                         Eligible
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-xs text-muted-foreground">
-                      {student.createdAt
-                        ? new Date(student.createdAt).toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : "Initial Setup"}
+                    <td className="whitespace-nowrap px-6 py-4 text-xs text-muted-foreground max-sm:hidden">
+                      {dateAdded(student.createdAt)}
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    <td className="whitespace-nowrap py-2 pl-2 pr-4 text-right sm:px-6">
+                      <IconButton
+                        tone="danger"
+                        label={`Remove access for ${student.name}`}
                         onClick={() => setDeleteTarget(student)}
-                        aria-label="Remove attendee access"
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                        <Trash2 />
+                      </IconButton>
                     </td>
                   </tr>
                 ))}
@@ -203,28 +179,16 @@ export function AttendeesTab() {
         existingAttendees={attendees}
       />
 
-      {/* Delete Confirmation Alert */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Revoke attendee access?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to remove &quot;{deleteTarget?.name}&quot; ({deleteTarget?.nim})?
-              This student will no longer be able to pass through the public HIMTI-KIT gate.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? "Removing..." : "Remove Access"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <KitConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Revoke attendee access?"
+        description={`Are you sure you want to remove "${deleteTarget?.name}" (${deleteTarget?.nim})? This student will no longer be able to pass through the public HIMTI-KIT gate.`}
+        confirmLabel="Remove Access"
+        pendingLabel="Removing..."
+        failure="Could not remove this attendee. Check your connection and try again."
+      />
     </div>
   );
 }

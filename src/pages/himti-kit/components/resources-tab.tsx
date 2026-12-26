@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ExternalLink, FileSpreadsheet, Filter, GraduationCap, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   useCreateHimtiKitResource,
@@ -7,20 +7,11 @@ import {
   useImportHimtiKitResources,
   useUpdateHimtiKitResource,
 } from "@/api/himti-kit/queries";
-import { useNotification } from "@/components/notification";
-import { Container, EmptyState, SearchField } from "@/components/Utils";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { backendMessage, useNotification } from "@/components/notification";
+import { Container, EmptyState, ErrorState, SearchField } from "@/components/Utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BINUS_IT_MAJORS,
@@ -28,10 +19,64 @@ import {
   type CreateHimtiKitResourceInput,
   type HimtiKitResource,
 } from "@/types/himti-kit";
+import { KitConfirmDialog } from "./kit-feedback";
 import { ResourceFormDialog } from "./resource-form-dialog";
 import { ResourceImportDialog } from "./resource-import-dialog";
 
 const ALL_MAJOR_COUNT = BINUS_IT_MAJORS.length - 1;
+
+const COVER_BADGE =
+  "border border-border/80 bg-background/90 text-xs font-semibold text-foreground backdrop-blur";
+
+/** Cover with its majors. Without an image it is a slim strip on phones. */
+function ResourceCover({ resource }: { resource: HimtiKitResource }) {
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const { majors, coverImageUrl } = resource;
+  const hasImage = !!coverImageUrl && coverImageUrl !== brokenUrl;
+
+  return (
+    <div
+      className={`relative w-full bg-muted/30 sm:h-36 ${
+        hasImage ? "h-36" : "flex min-h-12 items-center justify-between gap-3 px-3 py-2 sm:justify-center"
+      }`}
+    >
+      {hasImage ? (
+        <img
+          src={coverImageUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={() => setBrokenUrl(coverImageUrl)}
+        />
+      ) : (
+        <BookOpen
+          aria-hidden="true"
+          className="h-6 w-6 shrink-0 text-muted-foreground/40 sm:h-10 sm:w-10"
+        />
+      )}
+      <div
+        className={`flex flex-wrap justify-end gap-1 sm:absolute sm:right-3 sm:top-3 sm:max-w-[calc(100%-1.5rem)] ${
+          hasImage ? "absolute right-3 top-3 max-w-[calc(100%-1.5rem)]" : ""
+        }`}
+        title={majors.join(", ")}
+      >
+        {majors.length >= ALL_MAJOR_COUNT ? (
+          <Badge className={COVER_BADGE}>All Majors</Badge>
+        ) : majors.length === 0 ? (
+          <Badge className={COVER_BADGE}>General IT</Badge>
+        ) : (
+          <>
+            {majors.slice(0, 3).map((major) => (
+              <Badge key={major} className={`max-w-[160px] truncate ${COVER_BADGE}`}>
+                {MAJOR_SHORT_LABELS[major] || major}
+              </Badge>
+            ))}
+            {majors.length > 3 && <Badge className={COVER_BADGE}>+{majors.length - 3}</Badge>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function ResourcesTab() {
   const [search, setSearch] = useState("");
@@ -42,7 +87,7 @@ export function ResourcesTab() {
   const [editingResource, setEditingResource] = useState<HimtiKitResource | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HimtiKitResource | null>(null);
 
-  const { data: resources = [], isLoading, isError } = useGetHimtiKitResources();
+  const { data: resources = [], isLoading, isError, error, isFetching, refetch } = useGetHimtiKitResources();
   const createMutation = useCreateHimtiKitResource();
   const updateMutation = useUpdateHimtiKitResource();
   const deleteMutation = useDeleteHimtiKitResource();
@@ -85,23 +130,30 @@ export function ResourcesTab() {
   const handleSubmit = async (payload: CreateHimtiKitResourceInput) => {
     if (editingResource) {
       await updateMutation.mutateAsync({ id: editingResource.id, ...payload });
+      notify(`Updated "${payload.title}".`);
     } else {
       await createMutation.mutateAsync(payload);
+      notify(`Added "${payload.title}".`);
     }
   };
 
   const handleImportSubmit = async (payload: CreateHimtiKitResourceInput[]) => {
     const result = await importMutation.mutateAsync(payload);
-    const skipped = result?.totalSkipped ? `, ${result.totalSkipped} skipped (already exist)` : "";
-    notify(`Imported ${result?.totalCreated ?? payload.length} learning materials${skipped}.`, "success");
+    const skipped = result.totalSkipped ? `, ${result.totalSkipped} skipped (already exist)` : "";
+    notify(`Imported ${result.totalCreated} learning materials${skipped}.`, "success");
   };
 
   const handleDeleteConfirm = async () => {
-    if (deleteTarget) {
-      await deleteMutation.mutateAsync(deleteTarget.id);
-      setDeleteTarget(null);
-    }
+    if (!deleteTarget) return;
+    await deleteMutation.mutateAsync(deleteTarget.id);
+    notify(`Deleted "${deleteTarget.title}".`);
   };
+
+  // After a reset the selected chip is the first one, so scroll back to it.
+  const filterRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedMajor === "ALL") filterRef.current?.scrollTo?.({ left: 0 });
+  }, [selectedMajor]);
 
   return (
     <div className="space-y-6">
@@ -121,10 +173,12 @@ export function ResourcesTab() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Badge variant="secondary" className="px-3 py-1.5 text-xs font-semibold gap-1.5 hidden sm:inline-flex">
-              <BookOpen className="h-3.5 w-3.5 text-primary" />
-              <span>{resources.length} Materials</span>
-            </Badge>
+            {!isLoading && !isError && (
+              <Badge variant="secondary" className="px-3 py-1.5 text-xs font-semibold gap-1.5 hidden sm:inline-flex">
+                <BookOpen className="h-3.5 w-3.5 text-primary" />
+                <span>{resources.length} Materials</span>
+              </Badge>
+            )}
 
             <Button size="sm" variant="outline" onClick={() => setImportOpen(true)} className="gap-1.5 shrink-0">
               <FileSpreadsheet className="h-4 w-4" />
@@ -140,8 +194,14 @@ export function ResourcesTab() {
         </div>
 
         {/* Unified Major Filter Navigation with Live Counters */}
-        <div className="relative flex items-center">
-          <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1.5 pt-0.5 text-xs scrollbar-none">
+        {/* One scrolling row on phones: the faded edge shows there is more. */}
+        {!isError && (
+          <div
+            ref={filterRef}
+            role="group"
+            aria-label="Filter by major"
+            className="flex w-full items-center gap-1.5 overflow-x-auto py-0.5 pl-0.5 pr-7 text-xs [mask-image:linear-gradient(to_right,black_calc(100%-1.75rem),transparent)] [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pr-0 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden"
+          >
             {filterOptions.map((opt) => {
               const label = MAJOR_SHORT_LABELS[opt] || opt;
               const count = majorCounts[opt] || 0;
@@ -151,13 +211,14 @@ export function ResourcesTab() {
                 <button
                   key={opt}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedMajor(opt)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     isSelected
                       ? "bg-primary text-primary-foreground shadow-sm ring-1 ring-primary"
                       : "border border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
                   }`}
-                  title={opt === "ALL" ? "All Jurusan" : opt}
+                  title={opt === "ALL" ? "All Majors" : opt}
                 >
                   {opt === "ALL" && <GraduationCap className="h-3.5 w-3.5" />}
                   <span>{label}</span>
@@ -174,17 +235,17 @@ export function ResourcesTab() {
               );
             })}
           </div>
-        </div>
+        )}
 
         {/* Active Filter Sub-indicator */}
-        {(selectedMajor !== "ALL" || search.trim()) && (
-          <div className="flex items-center justify-between rounded-lg border border-border/80 bg-muted/20 px-3 py-2 text-xs">
+        {!isError && (selectedMajor !== "ALL" || search.trim()) && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 px-3 py-2 text-xs">
             <div className="flex items-center gap-2 text-muted-foreground">
-              <Filter className="h-3.5 w-3.5 text-primary" />
+              <Filter className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>
                 Filtered by:{" "}
                 <strong className="text-foreground">
-                  {selectedMajor === "ALL" ? "All Jurusan" : selectedMajor}
+                  {selectedMajor === "ALL" ? "All Majors" : selectedMajor}
                 </strong>
                 {search && (
                   <>
@@ -202,7 +263,7 @@ export function ResourcesTab() {
                 setSelectedMajor("ALL");
                 setSearch("");
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-primary hover:underline"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Reset filter</span>
@@ -228,9 +289,12 @@ export function ResourcesTab() {
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-xl border border-semantic-danger-border bg-semantic-danger-background p-6 text-center text-sm text-semantic-danger">
-            Failed to load HIMTI KIT learning materials. Please verify the backend is running.
-          </div>
+          <ErrorState
+            title="Could not load the learning materials."
+            description={backendMessage(error, "Check your connection and try again.")}
+            onRetry={refetch}
+            isRetrying={isFetching}
+          />
         ) : filteredResources.length === 0 ? (
           <div className="space-y-4 py-6 text-center">
             <EmptyState
@@ -244,19 +308,19 @@ export function ResourcesTab() {
                 search
                   ? `No materials matching "${search}". Try clearing your search.`
                   : selectedMajor !== "ALL"
-                  ? `There are no materials uploaded yet for this jurusan. You can be the first to upload one!`
+                  ? `There are no materials uploaded yet for this major. You can be the first to upload one!`
                   : "No learning materials have been uploaded yet. Click 'Add Material' to create one."
               }
             />
 
             {selectedMajor !== "ALL" && (
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => setSelectedMajor("ALL")}>
-                  View All Jurusan
+                  View All Majors
                 </Button>
                 <Button size="sm" onClick={handleOpenCreate}>
                   <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  Add for {selectedMajor}
+                  Add for {MAJOR_SHORT_LABELS[selectedMajor] || selectedMajor}
                 </Button>
               </div>
             )}
@@ -269,44 +333,8 @@ export function ResourcesTab() {
                 className="flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:border-primary/40 hover:shadow-md"
               >
                 <div>
-                  {/* Cover Preview & Jurusan Tag */}
-                  <div className="relative h-36 w-full bg-muted/30">
-                    {resource.coverImageUrl ? (
-                      <img
-                        src={resource.coverImageUrl}
-                        alt={resource.title}
-                        className="h-full w-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
-                        <BookOpen className="h-10 w-10" />
-                      </div>
-                    )}
-                    <div
-                      className="absolute right-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1"
-                      title={resource.majors.join(", ")}
-                    >
-                      {resource.majors.length >= ALL_MAJOR_COUNT ? (
-                        <Badge className="border border-border/80 bg-background/90 text-xs font-semibold text-foreground backdrop-blur">All Majors</Badge>
-                      ) : resource.majors.length === 0 ? (
-                        <Badge className="border border-border/80 bg-background/90 text-xs font-semibold text-foreground backdrop-blur">General IT</Badge>
-                      ) : (
-                        <>
-                          {resource.majors.slice(0, 3).map((major) => (
-                            <Badge key={major} className="max-w-[160px] truncate border border-border/80 bg-background/90 text-xs font-semibold text-foreground backdrop-blur">
-                              {MAJOR_SHORT_LABELS[major] || major}
-                            </Badge>
-                          ))}
-                          {resource.majors.length > 3 && (
-                            <Badge className="border border-border/80 bg-background/90 text-xs font-semibold text-foreground backdrop-blur">+{resource.majors.length - 3}</Badge>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
+                  {/* Cover Preview & Major Tags */}
+                  <ResourceCover resource={resource} />
 
                   {/* Body Content */}
                   <div className="p-4">
@@ -334,24 +362,16 @@ export function ResourcesTab() {
                   </a>
 
                   <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      onClick={() => handleOpenEdit(resource)}
-                      aria-label="Edit resource"
-                    >
-                      <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    <IconButton label={`Edit ${resource.title}`} onClick={() => handleOpenEdit(resource)}>
+                      <Pencil />
+                    </IconButton>
+                    <IconButton
+                      tone="danger"
+                      label={`Delete ${resource.title}`}
                       onClick={() => setDeleteTarget(resource)}
-                      aria-label="Delete resource"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                      <Trash2 />
+                    </IconButton>
                   </div>
                 </div>
               </div>
@@ -378,27 +398,16 @@ export function ResourcesTab() {
         isLoading={importMutation.isPending}
       />
 
-      {/* Delete Confirmation Alert */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete learning material?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete &quot;{deleteTarget?.title}&quot;? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? "Deleting..." : "Delete Material"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <KitConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete learning material?"
+        description={`Are you sure you want to delete "${deleteTarget?.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Material"
+        pendingLabel="Deleting..."
+        failure="Could not delete this material. Check your connection and try again."
+      />
     </div>
   );
 }

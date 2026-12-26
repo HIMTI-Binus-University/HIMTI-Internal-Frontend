@@ -31,7 +31,7 @@ export function SoftwareImportDialog({ onSubmit, existingNames, ...props }: Soft
       existingKeys={existingNames}
       validate={validateSoftwareRow}
       columnsHint="Title, Description, Resource Link, Image Link"
-      pastePlaceholder={"Title,Description,Resource Link,Image Link\nSoftware Guidebook,Semua link ada di pdf,https://drive.google.com/...,https://...png"}
+      pastePlaceholder={"Title,Description,Resource Link,Image Link\nSoftware Guidebook,All links are in the PDF,https://drive.google.com/...,https://...png"}
     />
   );
 }

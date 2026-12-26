@@ -1,20 +1,20 @@
 import { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type {
   CreateHimtiKitSoftwareInput,
   HimtiKitSoftware,
 } from "@/types/himti-kit";
+import { kitError } from "../kit-error";
+import { KitDialogDescription, KitDialogFooter } from "./kit-feedback";
 
 interface SoftwareFormDialogProps {
   open: boolean;
@@ -23,6 +23,8 @@ interface SoftwareFormDialogProps {
   initialData?: HimtiKitSoftware | null;
   isLoading?: boolean;
 }
+
+const focusField = (id: string) => document.getElementById(id)?.focus();
 
 export function SoftwareFormDialog({
   open,
@@ -91,6 +93,7 @@ export function SoftwareFormDialog({
     e.preventDefault();
     if (!name.trim()) {
       setError("Software name is required.");
+      focusField("software-name");
       return;
     }
 
@@ -98,11 +101,13 @@ export function SoftwareFormDialog({
     if (urlValidation) {
       setIsUrlTouched(true);
       setUrlError(urlValidation);
+      focusField("software-url");
       return;
     }
 
     if (!description.trim()) {
       setError("Description is required.");
+      focusField("software-desc");
       return;
     }
 
@@ -117,10 +122,10 @@ export function SoftwareFormDialog({
       });
       onOpenChange(false);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to save software entry.";
-      if (/url|link/i.test(message)) {
+      const { message, field } = kitError(err);
+      if (field === "downloadUrl") {
         setUrlError(message);
+        focusField("software-url");
       } else {
         setError(message);
       }
@@ -128,25 +133,19 @@ export function SoftwareFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[520px]">
-        <form noValidate onSubmit={handleSubmit}>
+    <Dialog open={open} onOpenChange={(next) => !isLoading && onOpenChange(next)}>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-[520px]">
+        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
               {initialData ? "Edit Software Entry" : "Add Software Entry"}
             </DialogTitle>
-            <DialogDescription>
+            <KitDialogDescription>
               Add essential software tools and resources useful for Computer Science students.
-            </DialogDescription>
+            </KitDialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            {error && (
-              <div className="rounded-lg border border-semantic-danger-border bg-semantic-danger-background p-3 text-xs text-semantic-danger">
-                {error}
-              </div>
-            )}
-
+          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
             <div className="space-y-1.5">
               <Label htmlFor="software-name">
                 Software Name <span className="text-destructive">*</span>
@@ -210,10 +209,9 @@ export function SoftwareFormDialog({
               <Label htmlFor="software-desc">
                 Description <span className="text-destructive">*</span>
               </Label>
-              <textarea
+              <Textarea
                 id="software-desc"
                 rows={3}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 placeholder="Short description of what the software is used for..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -222,19 +220,12 @@ export function SoftwareFormDialog({
             </div>
           </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : initialData ? "Update Software" : "Create Software"}
-            </Button>
-          </DialogFooter>
+          <KitDialogFooter
+            error={error}
+            submitLabel={initialData ? "Update Software" : "Create Software"}
+            isLoading={isLoading}
+            onCancel={() => onOpenChange(false)}
+          />
         </form>
       </DialogContent>
     </Dialog>
