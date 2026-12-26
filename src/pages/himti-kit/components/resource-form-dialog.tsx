@@ -1,22 +1,22 @@
 import { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   BINUS_IT_MAJORS,
   type CreateHimtiKitResourceInput,
   type HimtiKitResource,
 } from "@/types/himti-kit";
+import { kitError } from "../kit-error";
+import { KitDialogDescription, KitDialogFooter } from "./kit-feedback";
 
 interface ResourceFormDialogProps {
   open: boolean;
@@ -26,6 +26,8 @@ interface ResourceFormDialogProps {
   defaultMajor?: string;
   isLoading?: boolean;
 }
+
+const focusField = (id: string) => document.getElementById(id)?.focus();
 
 const MAJOR_OPTIONS = BINUS_IT_MAJORS.filter((m) => m !== "All Majors") as string[];
 
@@ -112,14 +114,16 @@ export function ResourceFormDialog({
     e.preventDefault();
     if (!title.trim()) {
       setError("Title is required.");
+      focusField("resource-title");
       return;
     }
     const urlValidation = validateDownloadUrl(resourceUrl);
     if (urlValidation) {
       setIsUrlTouched(true);
       setUrlError(urlValidation);
+      focusField("resource-url");
     }
-    setError(majors.length === 0 ? "Select at least one jurusan." : null);
+    setError(majors.length === 0 ? "Select at least one major." : null);
     if (urlValidation || majors.length === 0) {
       return;
     }
@@ -136,10 +140,10 @@ export function ResourceFormDialog({
       });
       onOpenChange(false);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to save resource.";
-      if (/url|link/i.test(message)) {
+      const { message, field } = kitError(err);
+      if (field === "downloadUrl") {
         setUrlError(message);
+        focusField("resource-url");
       } else {
         setError(message);
       }
@@ -147,25 +151,19 @@ export function ResourceFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !isLoading && onOpenChange(next)}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-[560px]">
-        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
               {initialData ? "Edit Learning Material" : "Add Learning Material"}
             </DialogTitle>
-            <DialogDescription>
-              Provide material details, target Jurusan IT, and download link for student access.
-            </DialogDescription>
+            <KitDialogDescription>
+              Provide material details, target majors, and download link for student access.
+            </KitDialogDescription>
           </DialogHeader>
 
-          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-4">
-            {error && (
-              <div className="rounded-lg border border-semantic-danger-border bg-semantic-danger-background p-3 text-xs text-semantic-danger">
-                {error}
-              </div>
-            )}
-
+          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
             <div className="space-y-1.5">
               <Label htmlFor="resource-title">
                 Title <span className="text-destructive">*</span>
@@ -182,7 +180,7 @@ export function ResourceFormDialog({
             <fieldset className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <legend className="text-sm font-medium leading-none">
-                  Jurusan IT <span className="text-destructive">*</span>
+                  Majors <span className="text-destructive">*</span>
                 </legend>
                 <span className="text-[11px] text-muted-foreground">
                   {majors.length} of {MAJOR_OPTIONS.length} selected
@@ -193,7 +191,7 @@ export function ResourceFormDialog({
                   <Checkbox
                     checked={allSelected ? true : majors.length > 0 ? "indeterminate" : false}
                     onCheckedChange={() => setMajors(allSelected ? [] : MAJOR_OPTIONS)}
-                    aria-label="Select all jurusan"
+                    aria-label="Select all majors"
                   />
                   <span className="text-sm font-medium text-foreground">Select all</span>
                 </label>
@@ -261,10 +259,9 @@ export function ResourceFormDialog({
 
             <div className="space-y-1.5">
               <Label htmlFor="resource-desc">Description</Label>
-              <textarea
+              <Textarea
                 id="resource-desc"
                 rows={3}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 placeholder="Brief summary or context about this material..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -272,19 +269,12 @@ export function ResourceFormDialog({
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 border-t border-border pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : initialData ? "Update Material" : "Create Material"}
-            </Button>
-          </DialogFooter>
+          <KitDialogFooter
+            error={error}
+            submitLabel={initialData ? "Update Material" : "Create Material"}
+            isLoading={isLoading}
+            onCancel={() => onOpenChange(false)}
+          />
         </form>
       </DialogContent>
     </Dialog>

@@ -32,7 +32,7 @@ export function ResourceImportDialog({ onSubmit, existingTitles, ...props }: Res
       existingKeys={existingTitles}
       validate={validateResourceRow}
       columnsHint="Title, Description, Resource Link, Image Link, Majors"
-      pastePlaceholder={"Title,Description,Resource Link,Image Link,Majors\nCalculus,Rangkuman Calculus,https://drive.google.com/...,https://...png,Computer Science; Data Science"}
+      pastePlaceholder={"Title,Description,Resource Link,Image Link,Majors\nCalculus,Calculus summary,https://drive.google.com/...,https://...png,Computer Science; Data Science"}
     />
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import {
   ArrowRight,
   BookOpenText,
@@ -24,13 +25,18 @@ import {
   useResetHimtiKitAppearance,
   useUpdateHimtiKitAppearance,
 } from "@/api/himti-kit/queries";
-import { Container } from "@/components/Utils";
+import { backendMessage, useNotification } from "@/components/notification";
+import { Container, ErrorState } from "@/components/Utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { HimtiKitAppearanceConfig } from "@/types/himti-kit";
+import { isHttpUrl } from "../csv-import";
+import { kitError } from "../kit-error";
+import { FormError, KitConfirmDialog } from "./kit-feedback";
 
 type PreviewPage = "login" | "kit" | "software";
 
@@ -117,17 +123,29 @@ const PRESET_COLORS = [
   "#0891b2", // Cyber Teal
 ];
 
-export function AppearanceTab() {
-  const { data: initialData } = useGetHimtiKitAppearance();
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+interface AppearanceTabProps {
+  /** Changes that are not saved yet, or null when the form shows the saved settings. */
+  draft: HimtiKitAppearanceConfig | null;
+  onDraftChange: Dispatch<SetStateAction<HimtiKitAppearanceConfig | null>>;
+}
+
+export function AppearanceTab({ draft, onDraftChange }: AppearanceTabProps) {
+  const { data, isPending, error, isFetching, refetch } = useGetHimtiKitAppearance();
   const updateMutation = useUpdateHimtiKitAppearance();
   const resetMutation = useResetHimtiKitAppearance();
+  const notify = useNotification();
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
 
-  const [config, setConfig] = useState<HimtiKitAppearanceConfig>(
-    initialData || DEFAULT_APPEARANCE_CONFIG
-  );
+  const config = draft ?? data ?? DEFAULT_APPEARANCE_CONFIG;
+  const setConfig = (change: (prev: HimtiKitAppearanceConfig) => HimtiKitAppearanceConfig) =>
+    onDraftChange(change(config));
+  const isValidColor = HEX_COLOR.test(config.primaryColor);
+  const pickerColor = isValidColor ? config.primaryColor : DEFAULT_APPEARANCE_CONFIG.primaryColor;
   const previewBgUrl =
     config.backgroundUrl.trim() || DEFAULT_APPEARANCE_CONFIG.backgroundUrl;
-  const [isSaved, setIsSaved] = useState(false);
   const [previewPage, setPreviewPage] = useState<PreviewPage>("login");
   const [previewSearch, setPreviewSearch] = useState("");
 
@@ -154,32 +172,57 @@ export function AppearanceTab() {
         .includes(previewSearch.trim().toLowerCase())
   );
 
-  useEffect(() => {
-    if (initialData) {
-      setConfig(initialData);
-    }
-  }, [initialData]);
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = !isValidColor
+      ? { message: "Enter the accent color as # and six digits or letters A to F, such as #0284c7.", id: "custom-primary-color" }
+      : !isHttpUrl(config.backgroundUrl)
+      ? { message: "Enter a background image link that starts with http:// or https://.", id: "bg-image-url" }
+      : null;
+    setSaveError(problem?.message ?? null);
+    if (problem) {
+      document.getElementById(problem.id)?.focus();
+      return;
+    }
+
     try {
       await updateMutation.mutateAsync(config);
-      setIsSaved(true);
-      setTimeout(() => setIsSaved(false), 3000);
+      // Keep anything changed while the save was running.
+      onDraftChange((current) => (current === draft ? null : current));
+      notify("Appearance saved. The public site now uses it.");
     } catch (err) {
-      console.error("%c[HIMTI-KIT:Dashboard] Error during save:", "color: red;", err);
+      setSaveError(kitError(err).message);
     }
   };
 
   const handleReset = async () => {
-    setConfig(DEFAULT_APPEARANCE_CONFIG);
-    try {
-      await resetMutation.mutateAsync();
-      setIsSaved(false);
-    } catch (err) {
-      console.error("%c[HIMTI-KIT:Dashboard] Error during reset:", "color: red;", err);
-    }
+    await resetMutation.mutateAsync(undefined);
+    onDraftChange(null);
+    setSaveError(null);
+    notify("Appearance reset to the defaults.");
   };
+
+  // Never show the defaults as if they were the saved settings.
+  if (!draft && isPending) {
+    return (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12" aria-label="Loading appearance settings" role="status">
+        <Skeleton className="h-96 rounded-xl lg:col-span-5" />
+        <Skeleton className="h-96 rounded-xl lg:col-span-7" />
+      </div>
+    );
+  }
+  if (!draft && !data) {
+    return (
+      <Container>
+        <ErrorState
+          title="Could not load the appearance settings."
+          description={backendMessage(error, "Check your connection and try again.")}
+          onRetry={refetch}
+          isRetrying={isFetching}
+        />
+      </Container>
+    );
+  }
 
   const overlayStyle = config.enableOverlay
     ? `rgba(2, 6, 23, ${config.overlayOpacity / 100})`
@@ -218,7 +261,7 @@ export function AppearanceTab() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Settings Form */}
         <Container className="p-5 lg:col-span-5 space-y-6">
-          <form onSubmit={handleSave} className="space-y-6">
+          <form noValidate onSubmit={handleSave} className="space-y-6">
             {/* Section 1: Color Palette & Brand Accent */}
             <div className="space-y-4 border-b border-border pb-5">
               <div className="flex items-center justify-between">
@@ -259,10 +302,11 @@ export function AppearanceTab() {
                           type="button"
                           onClick={() => {
                             setConfig((prev) => ({ ...prev, primaryColor: colorHex }));
-                            setIsSaved(false);
                           }}
                           title={colorHex}
-                          className={`relative h-7 w-7 rounded-md shadow-sm transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          aria-label={`Accent color ${colorHex}`}
+                          aria-pressed={isSelected}
+                          className={`relative h-8 w-8 rounded-md shadow-sm sm:h-7 sm:w-7 transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                             isSelected
                               ? "ring-2 ring-foreground ring-offset-2 ring-offset-background scale-105"
                               : "hover:ring-1 hover:ring-border"
@@ -280,16 +324,16 @@ export function AppearanceTab() {
                     <label
                       htmlFor="custom-color-wheel"
                       title="Choose custom color from wheel"
-                      className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-dashed border-border bg-muted/40 transition-all hover:scale-110 hover:border-primary hover:bg-muted"
+                      className="relative flex h-8 w-8 cursor-pointer focus-within:ring-2 focus-within:ring-ring sm:h-7 sm:w-7 items-center justify-center rounded-md border border-dashed border-border bg-muted/40 transition-all hover:scale-110 hover:border-primary hover:bg-muted"
                     >
                       <Pipette className="h-3.5 w-3.5 text-foreground" />
                       <input
                         type="color"
                         id="custom-color-wheel"
-                        value={config.primaryColor}
+                        aria-label="Choose custom color from wheel"
+                        value={pickerColor}
                         onChange={(e) => {
                           setConfig((prev) => ({ ...prev, primaryColor: e.target.value }));
-                          setIsSaved(false);
                         }}
                         className="sr-only"
                       />
@@ -303,13 +347,13 @@ export function AppearanceTab() {
                     <input
                       type="color"
                       id="custom-primary-color-picker"
-                      value={config.primaryColor}
+                      aria-label="Open color wheel"
+                      value={pickerColor}
                       onChange={(e) => {
                         setConfig((prev) => ({
                           ...prev,
                           primaryColor: e.target.value,
                         }));
-                        setIsSaved(false);
                       }}
                       className="h-8 w-9 cursor-pointer rounded border border-border bg-transparent p-0.5"
                       title="Open color wheel"
@@ -318,6 +362,8 @@ export function AppearanceTab() {
                   <div className="relative flex-1">
                     <Input
                       id="custom-primary-color"
+                      aria-label="Accent color code"
+                      aria-invalid={!isValidColor}
                       type="text"
                       value={config.primaryColor}
                       onChange={(e) => {
@@ -325,7 +371,6 @@ export function AppearanceTab() {
                           ...prev,
                           primaryColor: e.target.value,
                         }));
-                        setIsSaved(false);
                       }}
                       placeholder="#0284c7"
                       className="h-8 text-xs font-mono uppercase tracking-wider font-semibold"
@@ -359,7 +404,6 @@ export function AppearanceTab() {
                       ...prev,
                       backgroundUrl: e.target.value,
                     }));
-                    setIsSaved(false);
                   }}
                   className="text-xs font-mono"
                 />
@@ -370,7 +414,7 @@ export function AppearanceTab() {
 
               {/* Darkness Overlay Toggle & Custom Slider */}
               <div className="rounded-lg border border-border bg-card/60 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <Label
                       htmlFor="toggle-darkness-overlay"
@@ -387,7 +431,6 @@ export function AppearanceTab() {
                     checked={config.enableOverlay}
                     onCheckedChange={(val) => {
                       setConfig((prev) => ({ ...prev, enableOverlay: val }));
-                      setIsSaved(false);
                     }}
                   />
                 </div>
@@ -407,13 +450,13 @@ export function AppearanceTab() {
                       min={0}
                       max={100}
                       step={1}
+                      aria-label="Overlay darkness"
                       value={config.overlayOpacity}
                       onChange={(e) => {
                         setConfig((prev) => ({
                           ...prev,
                           overlayOpacity: Number(e.target.value),
                         }));
-                        setIsSaved(false);
                       }}
                       className="w-full accent-primary cursor-pointer"
                     />
@@ -423,14 +466,14 @@ export function AppearanceTab() {
                         <button
                           key={presetVal}
                           type="button"
+                          aria-pressed={config.overlayOpacity === presetVal}
                           onClick={() => {
                             setConfig((prev) => ({
                               ...prev,
                               overlayOpacity: presetVal,
                             }));
-                            setIsSaved(false);
                           }}
-                          className={`flex-1 rounded border py-1 text-[10px] font-medium transition-colors ${
+                          className={`flex-1 rounded border py-2 sm:py-1 text-[10px] font-medium transition-colors ${
                             config.overlayOpacity === presetVal
                               ? "border-primary bg-primary/15 font-semibold text-primary"
                               : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -446,7 +489,7 @@ export function AppearanceTab() {
 
               {/* Backdrop Blur Toggle & Custom Slider */}
               <div className="rounded-lg border border-border bg-card/60 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <Label
                       htmlFor="toggle-backdrop-blur"
@@ -463,7 +506,6 @@ export function AppearanceTab() {
                     checked={config.enableBlur}
                     onCheckedChange={(val) => {
                       setConfig((prev) => ({ ...prev, enableBlur: val }));
-                      setIsSaved(false);
                     }}
                   />
                 </div>
@@ -483,13 +525,13 @@ export function AppearanceTab() {
                       min={0}
                       max={24}
                       step={1}
+                      aria-label="Blur intensity"
                       value={config.blurLevel}
                       onChange={(e) => {
                         setConfig((prev) => ({
                           ...prev,
                           blurLevel: Number(e.target.value),
                         }));
-                        setIsSaved(false);
                       }}
                       className="w-full accent-primary cursor-pointer"
                     />
@@ -499,14 +541,14 @@ export function AppearanceTab() {
                         <button
                           key={presetVal}
                           type="button"
+                          aria-pressed={config.blurLevel === presetVal}
                           onClick={() => {
                             setConfig((prev) => ({
                               ...prev,
                               blurLevel: presetVal,
                             }));
-                            setIsSaved(false);
                           }}
-                          className={`flex-1 rounded border py-1 text-[10px] font-medium transition-colors ${
+                          className={`flex-1 rounded border py-2 sm:py-1 text-[10px] font-medium transition-colors ${
                             config.blurLevel === presetVal
                               ? "border-primary bg-primary/15 font-semibold text-primary"
                               : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -521,20 +563,15 @@ export function AppearanceTab() {
               </div>
             </div>
 
-            {isSaved && (
-              <div className="rounded-lg border border-semantic-success-border bg-semantic-success-background p-3 text-xs text-semantic-success flex items-center gap-2">
-                <Check className="h-4 w-4" />
-                <span>Appearance preferences saved to persistent storage!</span>
-              </div>
-            )}
+            <FormError message={saveError} />
 
             {/* Actions */}
             <div className="flex items-center gap-2 pt-1">
               <Button
                 type="submit"
                 size="sm"
-                disabled={updateMutation.isPending}
-                className="gap-1.5 flex-1"
+                disabled={updateMutation.isPending || resetMutation.isPending}
+                className="flex-1 gap-1.5"
               >
                 <Save className="h-4 w-4" />
                 <span>{updateMutation.isPending ? "Saving..." : "Save Appearance"}</span>
@@ -544,7 +581,8 @@ export function AppearanceTab() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleReset}
+                onClick={() => setResetOpen(true)}
+                disabled={updateMutation.isPending}
                 title="Reset all settings to defaults"
                 className="gap-1 text-xs"
               >
@@ -556,17 +594,17 @@ export function AppearanceTab() {
         </Container>
 
         {/* Right Column: Live Multi-Page Portal Preview */}
-        <Container className="overflow-hidden p-5 lg:col-span-7 flex flex-col justify-between">
+        <Container className="flex flex-col overflow-hidden p-4 sm:p-5 lg:sticky lg:top-6 lg:col-span-7 lg:self-start">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2">
               <ImageIcon className="h-4 w-4 text-primary" />
               <span className="text-xs font-semibold text-foreground">
-                Live Portal Preview (16:9)
+                Live Portal Preview
               </span>
             </div>
 
             {/* Segmented Page Selector Tabs */}
-            <div className="flex items-center gap-1 rounded-lg bg-muted/80 p-0.5 border border-border">
+            <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/80 p-0.5 [&>button]:justify-center max-sm:[&>button]:flex-1 max-sm:[&>button]:py-2">
               <button
                 type="button"
                 onClick={() => setPreviewPage("login")}
@@ -576,9 +614,10 @@ export function AppearanceTab() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Preview Student Gate Login Page"
+                aria-pressed={previewPage === "login"}
               >
                 <Lock className="h-3 w-3" />
-                <span>Gate (/)</span>
+                <span>Gate<span className="max-sm:hidden"> (/)</span></span>
               </button>
 
               <button
@@ -590,9 +629,10 @@ export function AppearanceTab() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Preview Notes Resource Catalog Page"
+                aria-pressed={previewPage === "kit"}
               >
                 <BookOpenText className="h-3 w-3" />
-                <span>Notes (/kit)</span>
+                <span>Notes<span className="max-sm:hidden"> (/kit)</span></span>
               </button>
 
               <button
@@ -604,15 +644,16 @@ export function AppearanceTab() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Preview Software Catalog Page"
+                aria-pressed={previewPage === "software"}
               >
                 <CodeXml className="h-3 w-3" />
-                <span>Software (/software)</span>
+                <span>Software<span className="max-sm:hidden"> (/software)</span></span>
               </button>
             </div>
           </div>
 
           {/* Browser Chrome Window Container */}
-          <div className="mt-4 relative aspect-video w-full overflow-hidden rounded-xl border border-border shadow-md flex flex-col bg-slate-950">
+          <div className="relative mt-4 h-72 w-full sm:aspect-video sm:h-auto overflow-hidden rounded-xl border border-border shadow-md flex flex-col bg-slate-950">
             {/* macOS-style Top Bar */}
             <div className="relative z-30 flex h-7 items-center justify-between border-b border-white/10 bg-slate-900/80 px-3 backdrop-blur-md">
               <div className="flex items-center gap-1.5">
@@ -621,9 +662,9 @@ export function AppearanceTab() {
                 <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
               </div>
 
-              <div className="flex items-center gap-1 rounded-md bg-white/10 px-3 py-0.5 text-[10px] text-slate-300 font-mono">
-                <Lock className="h-2.5 w-2.5 text-emerald-400" />
-                <span>{currentPreviewUrl}</span>
+              <div className="mx-2 flex min-w-0 items-center gap-1 rounded-md bg-white/10 px-3 py-0.5 text-[10px] text-slate-300 font-mono">
+                <Lock className="h-2.5 w-2.5 shrink-0 text-emerald-400" />
+                <span className="truncate">{currentPreviewUrl}</span>
               </div>
 
               <div className="flex items-center gap-1 text-[9px] text-slate-400 font-medium">
@@ -779,6 +820,7 @@ export function AppearanceTab() {
                           type="text"
                           value={previewSearch}
                           onChange={(e) => setPreviewSearch(e.target.value)}
+                          aria-label="Try the preview search"
                           placeholder={`Search ${previewPage === "kit" ? "notes" : "applications"}...`}
                           className="w-full rounded-lg border border-slate-300 bg-white py-1 pl-7 pr-2.5 text-[9px] sm:text-[10px] text-slate-900 outline-none transition focus:border-slate-800"
                         />
@@ -901,15 +943,25 @@ export function AppearanceTab() {
 
           <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>
                 Preview updates in real-time across Gate, Notes, and Software pages.
               </span>
             </span>
-            <span className="text-[10px] font-mono">Accent: {config.primaryColor}</span>
           </div>
         </Container>
       </div>
+
+      <KitConfirmDialog
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        onConfirm={handleReset}
+        title="Reset the website appearance?"
+        description="The public KIT site changes to the default colors and background at once, for every visitor. The current settings cannot be restored."
+        confirmLabel="Reset Appearance"
+        pendingLabel="Resetting..."
+        failure="Could not reset the appearance. Nothing was changed. Check your connection and try again."
+      />
     </div>
   );
 }

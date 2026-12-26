@@ -94,7 +94,7 @@ describe("ResourceFormDialog majors checklist", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0].majors).toEqual(["Computer Science", "Data Science"]);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all jurusan" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all majors" }));
     expect(screen.getByText("10 of 10 selected")).toBeInTheDocument();
   });
 

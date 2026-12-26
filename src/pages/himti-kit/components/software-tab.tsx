@@ -7,21 +7,13 @@ import {
   useImportHimtiKitSoftwares,
   useUpdateHimtiKitSoftware,
 } from "@/api/himti-kit/queries";
-import { useNotification } from "@/components/notification";
-import { Container, EmptyState, SearchField } from "@/components/Utils";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { backendMessage, useNotification } from "@/components/notification";
+import { Container, EmptyState, ErrorState, SearchField } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CreateHimtiKitSoftwareInput, HimtiKitSoftware } from "@/types/himti-kit";
+import { KitConfirmDialog } from "./kit-feedback";
 import { SoftwareFormDialog } from "./software-form-dialog";
 import { SoftwareImportDialog } from "./software-import-dialog";
 
@@ -33,7 +25,7 @@ export function SoftwareTab() {
   const [editingSoftware, setEditingSoftware] = useState<HimtiKitSoftware | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HimtiKitSoftware | null>(null);
 
-  const { data: softwares = [], isLoading, isError } = useGetHimtiKitSoftwares();
+  const { data: softwares = [], isLoading, isError, error, isFetching, refetch } = useGetHimtiKitSoftwares();
   const createMutation = useCreateHimtiKitSoftware();
   const updateMutation = useUpdateHimtiKitSoftware();
   const deleteMutation = useDeleteHimtiKitSoftware();
@@ -62,22 +54,23 @@ export function SoftwareTab() {
   const handleSubmit = async (payload: CreateHimtiKitSoftwareInput) => {
     if (editingSoftware) {
       await updateMutation.mutateAsync({ id: editingSoftware.id, ...payload });
+      notify(`Updated "${payload.name}".`);
     } else {
       await createMutation.mutateAsync(payload);
+      notify(`Added "${payload.name}".`);
     }
   };
 
   const handleImportSubmit = async (payload: CreateHimtiKitSoftwareInput[]) => {
     const result = await importMutation.mutateAsync(payload);
-    const skipped = result?.totalSkipped ? `, ${result.totalSkipped} skipped (already exist)` : "";
-    notify(`Imported ${result?.totalCreated ?? payload.length} software entries${skipped}.`, "success");
+    const skipped = result.totalSkipped ? `, ${result.totalSkipped} skipped (already exist)` : "";
+    notify(`Imported ${result.totalCreated} software entries${skipped}.`, "success");
   };
 
   const handleDeleteConfirm = async () => {
-    if (deleteTarget) {
-      await deleteMutation.mutateAsync(deleteTarget.id);
-      setDeleteTarget(null);
-    }
+    if (!deleteTarget) return;
+    await deleteMutation.mutateAsync(deleteTarget.id);
+    notify(`Deleted "${deleteTarget.name}".`);
   };
 
   return (
@@ -129,9 +122,12 @@ export function SoftwareTab() {
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-xl border border-semantic-danger-border bg-semantic-danger-background p-6 text-center text-sm text-semantic-danger">
-            Failed to load Software directory. Please verify the backend is running.
-          </div>
+          <ErrorState
+            title="Could not load the software directory."
+            description={backendMessage(error, "Check your connection and try again.")}
+            onRetry={refetch}
+            isRetrying={isFetching}
+          />
         ) : filteredSoftwares.length === 0 ? (
           <EmptyState
             icon={AppWindow}
@@ -167,7 +163,7 @@ export function SoftwareTab() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-base font-semibold text-foreground">
+                      <h3 title={software.name} className="truncate text-base font-semibold text-foreground">
                         {software.name}
                       </h3>
                       <a
@@ -203,24 +199,16 @@ export function SoftwareTab() {
                   </a>
 
                   <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      onClick={() => handleOpenEdit(software)}
-                      aria-label="Edit software"
-                    >
-                      <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    <IconButton label={`Edit ${software.name}`} onClick={() => handleOpenEdit(software)}>
+                      <Pencil />
+                    </IconButton>
+                    <IconButton
+                      tone="danger"
+                      label={`Delete ${software.name}`}
                       onClick={() => setDeleteTarget(software)}
-                      aria-label="Delete software"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                      <Trash2 />
+                    </IconButton>
                   </div>
                 </div>
               </div>
@@ -246,27 +234,16 @@ export function SoftwareTab() {
         isLoading={importMutation.isPending}
       />
 
-      {/* Delete Confirmation Alert */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete software entry?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete &quot;{deleteTarget?.name}&quot;? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? "Deleting..." : "Delete Software"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <KitConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete software entry?"
+        description={`Are you sure you want to delete "${deleteTarget?.name}"? This action cannot be undone.`}
+        confirmLabel="Delete Software"
+        pendingLabel="Deleting..."
+        failure="Could not delete this software entry. Check your connection and try again."
+      />
     </div>
   );
 }
