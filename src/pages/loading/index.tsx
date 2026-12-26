@@ -5,6 +5,7 @@ import { useGetUrlByShortCode } from "@/api/url-shortener/queries";
 import { runtimeConfig } from "@/config/runtime";
 import { Button } from "@/components/ui/button";
 import { gsap, useGSAP } from "@/lib/motion";
+import { getSafeHttpUrl } from "@/utils/http-url";
 
 type StatusCardProps = {
   title: string;
@@ -112,6 +113,8 @@ const RedirectLoadingPage = () => {
   const { data, error, isError, isFetching, refetch } = useGetUrlByShortCode(
     shortCode ?? "",
   );
+  // Links saved before the server checked them may hold any kind of address.
+  const targetUrl = getSafeHttpUrl(data?.originalUrl);
 
   useEffect(() => {
     if (!shortCode) {
@@ -119,14 +122,14 @@ const RedirectLoadingPage = () => {
       return;
     }
 
-    if (!data?.originalUrl) return;
+    if (!targetUrl) return;
 
     const timer = setTimeout(() => {
-      window.location.href = data.originalUrl;
+      window.location.href = targetUrl;
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [data, shortCode]);
+  }, [targetUrl, shortCode]);
 
   if (!shortCode) {
     return (
@@ -181,6 +184,24 @@ const RedirectLoadingPage = () => {
                 {isFetching ? "Retrying..." : "Retry"}
               </Button>
             </div>
+          </StatusCard>
+        </div>
+      </div>
+    );
+  }
+
+  if (data && !targetUrl) {
+    return (
+      <div className="min-h-screen bg-semantic-background px-4 py-8">
+        <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl items-center justify-center">
+          <StatusCard
+            title="Link Error"
+            description="This short link could not be opened."
+          >
+            <p className="text-ds-subtle text-semantic-foreground/60">
+              It does not lead to a valid web address. Ask the person who shared
+              it for a new link.
+            </p>
           </StatusCard>
         </div>
       </div>
