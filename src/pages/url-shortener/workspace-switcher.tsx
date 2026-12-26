@@ -1,5 +1,4 @@
 import { BriefcaseBusiness, Plus, UserRound } from "lucide-react";
-import axios from "axios";
 
 import { useCreateWorkspace } from "@/api/link-workspaces/queries";
 import { Button } from "@/components/ui/button";
@@ -21,32 +20,40 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { LinkWorkspace } from "@/types/link-workspace";
+import { usePressOnce, useReturnFocus } from "@/hooks/url-shortener";
+import { linkErrorMessage } from "@/utils/url-shortener";
 import { useState } from "react";
-
-const getWorkspaceErrorMessage = (error: unknown, fallback: string) => {
-  if (!axios.isAxiosError(error)) return fallback;
-  const message = error.response?.data?.msg;
-  return typeof message === "string" ? message : fallback;
-};
+import { scrollableDialog } from "./layout-classes";
 
 export function WorkspaceSwitcher({
   value,
   workspaces,
   isLoading,
+  isError,
+  onRetry,
   onChange,
 }: {
   value: string;
   workspaces: LinkWorkspace[];
   isLoading: boolean;
+  isError: boolean;
+  onRetry: () => unknown;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const createWorkspace = useCreateWorkspace();
+  const returnFocus = useReturnFocus();
+  const pressOnce = usePressOnce(createWorkspace.isPending);
+
+  const close = () => {
+    if (createWorkspace.isPending) return;
+    createWorkspace.reset();
+    setOpen(false);
+  };
 
   const submit = () => {
-    if (!name.trim()) return;
     createWorkspace.mutate(
       { name: name.trim(), description: description.trim() || null },
       {
@@ -62,54 +69,72 @@ export function WorkspaceSwitcher({
 
   return (
     <>
-      <div className="flex min-w-0 items-center gap-2">
-        <Select value={value} onValueChange={(next) => next && onChange(next)}>
-          <SelectTrigger
-            aria-label="Select link workspace"
-            className="h-9 min-w-0 flex-1 bg-card sm:w-[min(15rem,45vw)] sm:flex-none"
-          >
-            <SelectValue>
-              {value === "personal"
-                ? "Personal"
-                : (workspaces.find((workspace) => workspace.id === value)
-                    ?.name ?? "Workspace")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="personal">
-              <span className="flex items-center gap-2">
-                <UserRound className="h-4 w-4" /> Personal
-              </span>
-            </SelectItem>
-            {workspaces.map((workspace) => (
-              <SelectItem key={workspace.id} value={workspace.id}>
-                <span className="flex items-center gap-2">
-                  <BriefcaseBusiness className="h-4 w-4" /> {workspace.name}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-9 w-9 shrink-0 px-0 sm:w-auto sm:px-4"
-          aria-label="Create workspace"
-          disabled={isLoading}
-          onClick={() => setOpen(true)}
-        >
-          <Plus /> <span className="hidden sm:inline">Create Workspace</span>
-        </Button>
-      </div>
-
-      <Dialog
-        open={open}
+      <Select
+        value={value}
+        onValueChange={(next) => next && onChange(next)}
         onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) createWorkspace.reset();
+          if (next && isError) onRetry();
         }}
       >
-        <DialogContent className="sm:max-w-[460px]">
+        <SelectTrigger
+          aria-label="Select link workspace"
+          className="h-9 w-full bg-card sm:w-[min(15rem,45vw)]"
+        >
+          <SelectValue>
+            {value === "personal"
+              ? "Personal"
+              : (workspaces.find((workspace) => workspace.id === value)?.name ??
+                "Workspace")}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent className="max-w-[min(26rem,calc(100vw-2rem))]">
+          <SelectItem value="personal">
+            <span className="flex items-center gap-2">
+              <UserRound className="h-4 w-4" /> Personal
+            </span>
+          </SelectItem>
+          {workspaces.map((workspace) => (
+            <SelectItem key={workspace.id} value={workspace.id}>
+              <span className="flex items-center gap-2">
+                <BriefcaseBusiness className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {workspace.name}
+                </span>
+              </span>
+            </SelectItem>
+          ))}
+          {isLoading ? (
+            <p className="px-3 py-2 text-sm text-muted-foreground">
+              Loading workspaces...
+            </p>
+          ) : (
+            isError && (
+              <p
+                role="alert"
+                className="px-3 py-2 text-sm text-semantic-danger"
+              >
+                Workspaces could not be loaded. Open this list again to retry.
+              </p>
+            )
+          )}
+        </SelectContent>
+      </Select>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="max-sm:flex-1"
+        disabled={isLoading}
+        onClick={() => setOpen(true)}
+      >
+        <Plus /> Create workspace
+      </Button>
+
+      <Dialog open={open} onOpenChange={(next) => !next && close()}>
+        <DialogContent
+          {...returnFocus}
+          className={`${scrollableDialog} sm:max-w-[460px]`}
+        >
           <DialogHeader>
             <DialogTitle>Create workspace</DialogTitle>
             <DialogDescription>
@@ -120,7 +145,7 @@ export function WorkspaceSwitcher({
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
-              submit();
+              if (name.trim()) pressOnce(submit);
             }}
           >
             <div>
@@ -129,7 +154,6 @@ export function WorkspaceSwitcher({
               </Label>
               <Input
                 id="workspace-name"
-                autoFocus
                 required
                 maxLength={255}
                 value={name}
@@ -155,7 +179,7 @@ export function WorkspaceSwitcher({
             </div>
             {createWorkspace.isError && (
               <p role="alert" className="text-sm text-semantic-danger">
-                {getWorkspaceErrorMessage(
+                {linkErrorMessage(
                   createWorkspace.error,
                   "Could not create the workspace. Try again.",
                 )}
@@ -165,7 +189,8 @@ export function WorkspaceSwitcher({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setOpen(false)}
+                disabled={createWorkspace.isPending}
+                onClick={close}
               >
                 Cancel
               </Button>

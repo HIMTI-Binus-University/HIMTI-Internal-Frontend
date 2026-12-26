@@ -1,6 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
-import { AxiosError } from "axios";
-// import { format } from "date-fns";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 
 import {
   PageLayout,
@@ -12,30 +10,15 @@ import {
 } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-// import { Calendar } from "@/components/ui/calendar";
-// import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useNotification } from "@/components/notification";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
-} from "@/components/ui/alert-dialog";
-import {
-  AlertCircle,
   ArrowRight,
   CalendarDays,
   Check,
@@ -53,12 +36,22 @@ import {
   useCreateUrl,
   useUpdateUrl,
   useDeleteUrl,
+  useCopyLink,
+  useReturnFocus,
 } from "@/hooks/url-shortener";
 import type { UrlItem } from "@/types/url-shortener";
 import { shortLinkConfig } from "@/config/runtime";
-import { formatUrlCreatedAt } from "@/utils/url-shortener";
+import { formatUrlCreatedAt, linkErrorMessage } from "@/utils/url-shortener";
 import qrcode from "qrcode";
 import qrLogoUrl from "@/components/assets/qrlogo.png";
+import { ConfirmDialog } from "./confirm-dialog";
+import {
+  paginationClass,
+  scrollableDialog,
+  workspaceActionsClass,
+} from "./layout-classes";
+import { LinkFormDialog } from "./link-form-dialog";
+import { LoadError } from "./load-error";
 import { WorkspaceLinksView } from "./workspace-links-view";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { useLinkWorkspaces } from "@/api/link-workspaces/queries";
@@ -89,80 +82,109 @@ export function QRCodeDialog({
   onClose: () => void;
 }) {
   const [dataUrl, setDataUrl] = useState<string>("");
+  const returnFocus = useReturnFocus();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!url) return;
     setDataUrl("");
+    setFailed(false);
+    let active = true;
+    const onFail = () => active && setFailed(true);
 
-    qrcode.toDataURL(url, { width: 256, margin: 2 }).then((qrDataUrl) => {
-      const size = 256;
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d")!;
+    qrcode
+      .toDataURL(url, { width: 256, margin: 2 })
+      .then((qrDataUrl) => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d")!;
 
-      const qrImg = new Image();
-      qrImg.onload = () => {
-        ctx.drawImage(qrImg, 0, 0, size, size);
+        const qrImg = new Image();
+        qrImg.onload = () => {
+          ctx.drawImage(qrImg, 0, 0, size, size);
 
-        const logoH = size * 0.22;
-        const logoW = logoH * 0.9;
-        const logoX = (size - logoW) / 2;
-        const logoY = (size - logoH) / 2;
-        const pad = 5;
-        const bgW = logoW + pad * 2;
-        const bgH = logoH + pad * 2;
-        const bgX = logoX - pad;
-        const bgY = logoY - pad;
-        const r = 6;
+          const logoH = size * 0.22;
+          const logoW = logoH * 0.9;
+          const logoX = (size - logoW) / 2;
+          const logoY = (size - logoH) / 2;
+          const pad = 5;
+          const bgW = logoW + pad * 2;
+          const bgH = logoH + pad * 2;
+          const bgX = logoX - pad;
+          const bgY = logoY - pad;
+          const r = 6;
 
-        // White rounded background behind logo
-        ctx.fillStyle = "white";
-        ctx.beginPath();
-        ctx.moveTo(bgX + r, bgY);
-        ctx.lineTo(bgX + bgW - r, bgY);
-        ctx.quadraticCurveTo(bgX + bgW, bgY, bgX + bgW, bgY + r);
-        ctx.lineTo(bgX + bgW, bgY + bgH - r);
-        ctx.quadraticCurveTo(bgX + bgW, bgY + bgH, bgX + bgW - r, bgY + bgH);
-        ctx.lineTo(bgX + r, bgY + bgH);
-        ctx.quadraticCurveTo(bgX, bgY + bgH, bgX, bgY + bgH - r);
-        ctx.lineTo(bgX, bgY + r);
-        ctx.quadraticCurveTo(bgX, bgY, bgX + r, bgY);
-        ctx.closePath();
-        ctx.fill();
+          // White rounded background behind logo
+          ctx.fillStyle = "white";
+          ctx.beginPath();
+          ctx.moveTo(bgX + r, bgY);
+          ctx.lineTo(bgX + bgW - r, bgY);
+          ctx.quadraticCurveTo(bgX + bgW, bgY, bgX + bgW, bgY + r);
+          ctx.lineTo(bgX + bgW, bgY + bgH - r);
+          ctx.quadraticCurveTo(bgX + bgW, bgY + bgH, bgX + bgW - r, bgY + bgH);
+          ctx.lineTo(bgX + r, bgY + bgH);
+          ctx.quadraticCurveTo(bgX, bgY + bgH, bgX, bgY + bgH - r);
+          ctx.lineTo(bgX, bgY + r);
+          ctx.quadraticCurveTo(bgX, bgY, bgX + r, bgY);
+          ctx.closePath();
+          ctx.fill();
 
-        const logoImg = new Image();
-        logoImg.onload = () => {
-          ctx.drawImage(logoImg, logoX, logoY, logoW, logoH);
-          setDataUrl(canvas.toDataURL("image/png"));
+          const logoImg = new Image();
+          logoImg.onload = () => {
+            ctx.drawImage(logoImg, logoX, logoY, logoW, logoH);
+            if (active) setDataUrl(canvas.toDataURL("image/png"));
+          };
+          logoImg.onerror = onFail;
+          logoImg.src = qrLogoUrl;
         };
-        logoImg.src = qrLogoUrl;
-      };
-      qrImg.src = qrDataUrl;
-    });
+        qrImg.onerror = onFail;
+        qrImg.src = qrDataUrl;
+      })
+      .catch(onFail);
+
+    return () => {
+      active = false;
+    };
   }, [url]);
 
   const shortCode = url?.split("/").pop() ?? "";
 
   return (
     <Dialog open={!!url} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[340px]">
+      <DialogContent
+        {...returnFocus}
+        className={`${scrollableDialog} sm:max-w-[340px]`}
+      >
         <DialogHeader>
           <DialogTitle>QR Code</DialogTitle>
           <p className="text-sm text-muted-foreground break-all">{url}</p>
         </DialogHeader>
-        <div className="flex justify-center py-2">
-          {dataUrl && (
+        <div className="flex min-h-[236px] items-center justify-center py-2">
+          {dataUrl ? (
             <img src={dataUrl} alt="QR Code" width={220} height={220} />
+          ) : failed ? (
+            <p role="alert" className="text-sm text-semantic-danger">
+              The QR code could not be created. Close this and try again.
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Creating QR code...</p>
           )}
         </div>
-        <DialogFooter className="gap-2">
-          <a href={dataUrl} download={`qr-${shortCode}.png`}>
-            <Button disabled={!dataUrl}>Download PNG</Button>
-          </a>
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
+          {dataUrl ? (
+            <Button asChild>
+              <a href={dataUrl} download={`qr-${shortCode}.png`}>
+                Download PNG
+              </a>
+            </Button>
+          ) : (
+            <Button disabled>Download PNG</Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -175,37 +197,19 @@ const PersonalLinksPage = ({
 }: {
   workspaceSwitcher: ReactNode;
 }) => {
-  const shortLinkPrefix = shortLinkConfig.displayPrefix;
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [popupCopied, setPopupCopied] = useState(false);
-  const [expiryDate, setExpiryDate] = useState<Date | undefined>(undefined);
-  const [selectedLink, setSelectedLink] = useState<UrlItem | null>(null);
-  const [editTargetUrl, setEditTargetUrl] = useState("");
-  const [editShortCode, setEditShortCode] = useState("");
-  const [editExpiryDate, setEditExpiryDate] = useState<Date | undefined>(
-    undefined,
-  );
-
-  const [showConfirmPopup, setConfirmPopup] = useState(false);
-  const [showCreatePopup, setCreatePopup] = useState(false);
-  const [showDeletePopup, setDeletePopup] = useState(false);
-  const [showEditPopup, setEditPopup] = useState(false);
+  const notify = useNotification();
+  const { copiedUrl, copy } = useCopyLink();
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const createdFocus = useReturnFocus(createButtonRef);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<UrlItem | null>(null);
+  const [deleting, setDeleting] = useState<UrlItem | null>(null);
+  const [createdLink, setCreatedLink] = useState<UrlItem | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
 
-  const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
-  const [pageError, setPageError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
-  const [targetUrl, setTargetUrl] = useState("");
-  const [shortCode, setShortCode] = useState("");
-  const [createdLink, setCreatedLink] = useState<{
-    shortUrl: string;
-    targetUrl: string;
-    createdAt?: string;
-    expiresAt?: string | null;
-  } | null>(null);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -218,6 +222,7 @@ const PersonalLinksPage = ({
   const {
     data: urlsData,
     isLoading: isLoadingUrls,
+    isFetching: isFetchingUrls,
     refetch,
   } = useGetUrlList({
     page: currentPage,
@@ -251,140 +256,22 @@ const PersonalLinksPage = ({
     }
   }, [currentPage, paginationMeta]);
 
-  const normalizeUrl = (input: string): string => {
-    let url = input.trim();
-
-    if (!/^https?:\/\//i.test(url)) {
-      url = `https://${url}`;
-    }
-
-    try {
-      const parsed = new URL(url);
-      parsed.hostname = parsed.hostname.replace(/^www\./i, "");
-      return parsed.toString();
-    } catch {
-      return url;
-    }
-  };
-
-  const handleCreateLink = () => {
-    setPageError("");
-    const frontendErrors: Record<string, string> = {};
-    if (!targetUrl) frontendErrors.originalUrl = "Target URL is required";
-    if (!shortCode) frontendErrors.shortCode = "Short code is required";
-    if (Object.keys(frontendErrors).length > 0) {
-      setCreateErrors(frontendErrors);
-      return;
-    }
-
-    const payload = {
-      originalUrl: normalizeUrl(targetUrl),
-      shortCode,
-      expiresAt: expiryDate ? expiryDate.toISOString() : null,
-    };
-
-    createUrl.mutate(payload, {
-      onSuccess: (created) => {
-        setCreatedLink({
-          shortUrl: created.shortCode ?? shortCode,
-          targetUrl: created.originalUrl ?? targetUrl,
-          createdAt: created.createdAt ?? new Date().toISOString(),
-          expiresAt: created.expiresAt ?? expiryDate?.toISOString() ?? null,
-        });
-
-        setCreateErrors({});
-        setPageError("");
-        setCreatePopup(false);
-        setConfirmPopup(true);
-        setTargetUrl("");
-        setShortCode("");
-        setExpiryDate(undefined);
-        setCurrentPage(1);
-        refetch();
-      },
-      onError: (error) => {
-        console.error(error);
-        const axiosError = error as AxiosError;
-        const zodErrors = (
-          axiosError.response?.data as
-            { errors?: Record<string, { _errors?: string[] }> } | undefined
-        )?.errors;
-        if (zodErrors) {
-          const mapped: Record<string, string> = {};
-          for (const key of Object.keys(zodErrors)) {
-            const first = zodErrors[key]?._errors?.[0];
-            if (first) mapped[key] = first;
-          }
-          setCreateErrors(mapped);
-        } else {
-          setPageError(
-            "Failed to create short link. Please check the URL and try again.",
-          );
-        }
-      },
-    });
-  };
-
-  const handleSaveEditUrl = () => {
-    if (!selectedLink) return;
-
-    if (!editTargetUrl || !editShortCode) {
-      setPageError("Target URL and Short Code are required.");
-      return;
-    }
-
-    const payload = {
-      id: selectedLink.id,
-      originalUrl: normalizeUrl(editTargetUrl),
-      shortCode: editShortCode,
-      expiresAt: editExpiryDate ? editExpiryDate.toISOString() : null,
-    };
-
-    updateUrl.mutate(payload, {
-      onSuccess: () => {
-        setEditPopup(false);
-        setSelectedLink(null);
-        setEditTargetUrl("");
-        setEditShortCode("");
-        setEditExpiryDate(undefined);
-        setPageError("");
-        refetch();
-      },
-      onError: (error) => {
-        console.error(error);
-        setPageError(
-          "Failed to update link. Please review the link details and try again.",
-        );
-      },
-    });
-  };
+  const createdShortUrl = createdLink
+    ? shortLinkConfig.buildShortUrl(createdLink.shortCode)
+    : "";
 
   const handleDeleteUrl = () => {
-    if (!selectedLink) return;
+    if (!deleting) return;
 
     deleteUrl.mutate(
-      { id: selectedLink.id },
+      { id: deleting.id },
       {
         onSuccess: () => {
-          setDeletePopup(false);
-          setSelectedLink(null);
-          setPageError("");
-          refetch();
-        },
-        onError: (error) => {
-          console.error(error);
-          setPageError("Failed to delete link. Please try again.");
+          setDeleting(null);
+          notify("Link deleted.");
         },
       },
     );
-  };
-
-  const closeEditPopup = () => {
-    setEditPopup(false);
-    setSelectedLink(null);
-    setEditTargetUrl("");
-    setEditShortCode("");
-    setEditExpiryDate(undefined);
   };
 
   return (
@@ -392,154 +279,67 @@ const PersonalLinksPage = ({
       icon={Link2}
       title="URL Shortener"
       actions={
-        <div className="flex items-center gap-2">
+        <div className={workspaceActionsClass}>
           {workspaceSwitcher}
           <Button
+            ref={createButtonRef}
             size="sm"
-            onClick={() => {
-              setCreateErrors({});
-              setCreatePopup(true);
-            }}
+            className="max-sm:flex-1"
+            onClick={() => setCreateOpen(true)}
           >
             <Plus />
-            <span className="max-sm:sr-only">Create link</span>
+            Create link
           </Button>
         </div>
       }
     >
-      {pageError && (
-        <div className="flex gap-3 rounded-xl border border-semantic-danger-border bg-semantic-danger-background px-4 py-3 text-sm text-semantic-danger">
-          <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>{pageError}</p>
-        </div>
+      {createOpen && (
+        <LinkFormDialog
+          title="Create link"
+          description="Choose the destination and the short code people will use."
+          submitLabel="Create link"
+          onSubmit={async (values) => {
+            const created = await createUrl.mutateAsync(values);
+            setCurrentPage(1);
+            setCreatedLink(created);
+          }}
+          onClose={() => setCreateOpen(false)}
+        />
       )}
-
-      <Dialog open={showCreatePopup} onOpenChange={setCreatePopup}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>Create link</DialogTitle>
-            <DialogDescription>
-              Choose the destination and the short code people will use.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              handleCreateLink();
-            }}
-          >
-            <div>
-              <Label htmlFor="targetUrl" className="mb-2">
-                Target Link
-              </Label>
-              <Input
-                id="targetUrl"
-                type="text"
-                placeholder="www.youtube.com"
-                value={targetUrl}
-                onChange={(e) => {
-                  setTargetUrl(e.target.value);
-                  setCreateErrors((prev) => ({ ...prev, originalUrl: "" }));
-                }}
-                className={`${createErrors.originalUrl ? "border-semantic-danger" : ""}`}
-              />
-              {createErrors.originalUrl && (
-                <p className="mt-2 text-sm text-semantic-danger">
-                  {createErrors.originalUrl}
-                </p>
-              )}
-            </div>
-
-            <div className="flex-1">
-              <Label htmlFor="shortCode" className="mb-2">
-                Short Link
-              </Label>
-              <div
-                className={`mt-1 flex overflow-hidden rounded-lg border ${
-                  createErrors.shortCode
-                    ? "border-semantic-danger"
-                    : "border-semantic-border"
-                }`}
-              >
-                <span className="flex min-w-0 max-w-full shrink items-center truncate whitespace-nowrap bg-muted px-3 text-sm font-semibold text-muted-foreground max-md:hidden">
-                  {shortLinkPrefix}
-                </span>
-                <Input
-                  id="shortCode"
-                  type="text"
-                  value={shortCode}
-                  onChange={(e) => {
-                    setShortCode(e.target.value);
-                    setCreateErrors((prev) => ({ ...prev, shortCode: "" }));
-                  }}
-                  className="flex-1 rounded-none border-0 text-sm focus-visible:ring-0"
-                  placeholder="ReallyCoolVideos"
-                />
-              </div>
-              {createErrors.shortCode && (
-                <p className="mt-2 text-sm text-semantic-danger">
-                  {createErrors.shortCode}
-                </p>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setCreatePopup(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={createUrl.isPending}>
-                {createUrl.isPending ? (
-                  "Creating..."
-                ) : (
-                  <>
-                    <Plus />
-                    Create Link
-                  </>
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* LINK CREATION CONFIRMATION DIALOG */}
       {createdLink && (
-        <Dialog open={showConfirmPopup} onOpenChange={setConfirmPopup}>
-          <DialogContent className="sm:max-w-[480px]">
+        <Dialog open onOpenChange={(open) => !open && setCreatedLink(null)}>
+          <DialogContent
+            {...createdFocus}
+            className={`${scrollableDialog} sm:max-w-[480px]`}
+          >
             <DialogHeader>
-              <DialogTitle>Link Created</DialogTitle>
+              <DialogTitle>Link created</DialogTitle>
             </DialogHeader>
 
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/35 p-4">
               <div className="flex flex-row items-center justify-start gap-4 min-w-0">
                 <p className="min-w-0 flex-1 break-all text-base font-semibold">
-                  {shortLinkConfig.buildShortUrl(createdLink.shortUrl)}
+                  {createdShortUrl}
                 </p>
                 <IconButton
-                  label={popupCopied ? "Link copied" : "Copy short link"}
+                  label={
+                    copiedUrl === createdShortUrl
+                      ? "Link copied"
+                      : "Copy short link"
+                  }
                   tone="primary"
-                  onClick={() => {
-                    navigator.clipboard.writeText(
-                      shortLinkConfig.buildShortUrl(createdLink.shortUrl),
-                    );
-                    setPopupCopied(true);
-                    setTimeout(() => setPopupCopied(false), 1500);
-                  }}
+                  onClick={() => copy(createdShortUrl)}
                 >
-                  {popupCopied ? <Check /> : <Copy />}
+                  {copiedUrl === createdShortUrl ? <Check /> : <Copy />}
                 </IconButton>
               </div>
 
               <div className="flex min-w-0 items-center gap-2 text-sm">
                 <ArrowRight className="h-[18px] w-[18px] shrink-0 stroke-[1.75]" />
                 <span className="break-all min-w-0">
-                  {createdLink.targetUrl}
+                  {createdLink.originalUrl}
                 </span>
               </div>
 
@@ -552,7 +352,7 @@ const PersonalLinksPage = ({
             </div>
 
             <DialogFooter>
-              <Button onClick={() => setConfirmPopup(false)}>Done</Button>
+              <Button onClick={() => setCreatedLink(null)}>Done</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -564,10 +364,11 @@ const PersonalLinksPage = ({
         <p className="mb-5 text-sm text-muted-foreground">
           Create and manage links that belong to you.
         </p>
-        <div className="mb-4 text-base font-semibold">
+        <div className="mb-4 text-base font-semibold [overflow-wrap:anywhere]">
           {debouncedSearchQuery
-            ? `Results for "${debouncedSearchQuery}" (${totalRecords})`
-            : `Existing links (${totalRecords})`}
+            ? `Results for "${debouncedSearchQuery}"`
+            : "Existing links"}
+          {paginationMeta && ` (${totalRecords})`}
         </div>
 
         <SearchField
@@ -583,6 +384,12 @@ const PersonalLinksPage = ({
 
         {isLoadingUrls ? (
           <p className="text-sm text-muted-foreground">Loading links...</p>
+        ) : !urlsData ? (
+          <LoadError
+            message="Your links could not be loaded."
+            isRetrying={isFetchingUrls}
+            onRetry={refetch}
+          />
         ) : urls.length === 0 ? (
           <EmptyState
             icon={Link2}
@@ -599,203 +406,133 @@ const PersonalLinksPage = ({
           />
         ) : (
           <div>
-            {urls.map((url) => (
-              <article
-                key={url.id}
-                className="-mx-5 flex items-start justify-between gap-3 border-t border-border px-5 py-4 transition-colors first:border-t-0 hover:bg-muted/35 max-sm:flex-col max-sm:gap-4"
-              >
-                <div className="flex flex-col gap-2 min-w-0 flex-1">
-                  <p className="break-all whitespace-normal text-base font-semibold leading-6">
-                    {shortLinkConfig.buildShortUrl(url.shortCode)}
-                  </p>
+            {urls.map((url) => {
+              const shortUrl = shortLinkConfig.buildShortUrl(url.shortCode);
+              return (
+                <article
+                  key={url.id}
+                  className="-mx-5 flex items-start justify-between gap-3 border-t border-border px-5 py-4 transition-colors first:border-t-0 hover:bg-muted/35 max-sm:flex-col max-sm:gap-4"
+                >
+                  <div className="flex flex-col gap-2 min-w-0 flex-1">
+                    <p className="break-all whitespace-normal text-base font-semibold leading-6">
+                      {shortUrl}
+                    </p>
 
-                  <div className="flex min-w-0 flex-row items-center gap-2 text-sm text-muted-foreground">
-                    <ArrowRight className="h-4 w-4 shrink-0 stroke-[1.75]" />
-                    <span className="min-w-0 flex-1 break-all">
-                      {url.originalUrl}
-                    </span>
+                    <div className="flex min-w-0 flex-row items-start gap-2 text-sm text-muted-foreground">
+                      <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 stroke-[1.75]" />
+                      <span className="min-w-0 flex-1 break-all">
+                        {url.originalUrl}
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex flex-row gap-6 text-xs text-muted-foreground max-lg:flex-col max-lg:gap-2">
+                      <div className="flex items-center gap-1">
+                        <CalendarDays className="h-4 w-4 stroke-[1.75]" />
+                        <CreatedAt value={url.createdAt} />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <UserRound className="h-4 w-4 stroke-[1.75]" />
+                        <span>Created by {url.creator?.name ?? "Unknown"}</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="mt-1 flex flex-row gap-6 text-xs text-muted-foreground max-lg:flex-col max-lg:gap-2">
-                    <div className="flex items-center gap-1">
-                      <CalendarDays className="h-4 w-4 stroke-[1.75]" />
-                      <CreatedAt value={url.createdAt} />
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <UserRound className="h-4 w-4 stroke-[1.75]" />
-                      <span>Created by {url.creator?.name ?? "Unknown"}</span>
-                    </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <IconButton
+                      label={
+                        copiedUrl === shortUrl
+                          ? "Link copied"
+                          : "Copy short link"
+                      }
+                      tone="primary"
+                      onClick={() => copy(shortUrl)}
+                    >
+                      {copiedUrl === shortUrl ? <Check /> : <Copy />}
+                    </IconButton>
+                    <IconButton
+                      label="Generate QR code"
+                      tone="primary"
+                      onClick={() => setQrUrl(shortUrl)}
+                    >
+                      <QrCode />
+                    </IconButton>
+                    <IconButton
+                      label="Edit link"
+                      tone="primary"
+                      onClick={() => setEditing(url)}
+                    >
+                      <Pencil />
+                    </IconButton>
+                    <IconButton
+                      label="Delete link"
+                      tone="danger"
+                      onClick={() => {
+                        deleteUrl.reset();
+                        setDeleting(url);
+                      }}
+                    >
+                      <Trash2 />
+                    </IconButton>
                   </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  <IconButton
-                    label={
-                      copiedId === url.id ? "Link copied" : "Copy short link"
-                    }
-                    tone="primary"
-                    onClick={() => {
-                      navigator.clipboard.writeText(
-                        shortLinkConfig.buildShortUrl(url.shortCode),
-                      );
-                      setCopiedId(url.id);
-                      setTimeout(() => setCopiedId(null), 1500);
-                    }}
-                  >
-                    {copiedId === url.id ? <Check /> : <Copy />}
-                  </IconButton>
-                  <IconButton
-                    label="Generate QR code"
-                    tone="primary"
-                    onClick={() =>
-                      setQrUrl(shortLinkConfig.buildShortUrl(url.shortCode))
-                    }
-                  >
-                    <QrCode />
-                  </IconButton>
-                  <IconButton
-                    label="Edit link"
-                    tone="primary"
-                    onClick={() => {
-                      setSelectedLink(url);
-                      setEditTargetUrl(url.originalUrl);
-                      setEditShortCode(url.shortCode);
-                      setEditExpiryDate(
-                        url.expiresAt ? new Date(url.expiresAt) : undefined,
-                      );
-                      setEditPopup(true);
-                    }}
-                  >
-                    <Pencil />
-                  </IconButton>
-                  <IconButton
-                    label="Delete link"
-                    tone="danger"
-                    onClick={() => {
-                      setSelectedLink(url);
-                      setDeletePopup(true);
-                    }}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
 
             {totalPages > 1 && (
-              <PaginationFooter
-                label={`Showing ${pageStart}-${pageEnd} of ${totalRecords} links`}
-                page={paginationMeta?.page ?? currentPage}
-                totalPages={totalPages}
-                onPageChange={(page) => setCurrentPage(page)}
-              />
+              <div className={paginationClass}>
+                <PaginationFooter
+                  label={`Showing ${pageStart}-${pageEnd} of ${totalRecords} links`}
+                  page={paginationMeta?.page ?? currentPage}
+                  totalPages={totalPages}
+                  onPageChange={(page) => setCurrentPage(page)}
+                />
+              </div>
             )}
           </div>
         )}
       </Container>
 
-      {/* EDIT DIALOG */}
-      <Dialog
-        open={showEditPopup}
-        onOpenChange={(open) => {
-          if (!open) closeEditPopup();
-        }}
-      >
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>Edit Link</DialogTitle>
-          </DialogHeader>
-
-          <div className="flex flex-col gap-4">
-            <div>
-              <Label htmlFor="editTargetUrl" className="mb-2">
-                Target Link
-              </Label>
-              <Input
-                id="editTargetUrl"
-                type="text"
-                value={editTargetUrl}
-                onChange={(e) => setEditTargetUrl(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="editShortCode" className="mb-2">
-                Short Link
-              </Label>
-              <div className="mt-1 flex overflow-hidden rounded-lg border border-input">
-                <span className="flex min-w-0 max-w-full shrink items-center truncate bg-muted px-3 text-sm font-semibold text-muted-foreground max-md:hidden">
-                  {shortLinkPrefix}
-                </span>
-                <Input
-                  id="editShortCode"
-                  type="text"
-                  value={editShortCode}
-                  onChange={(e) =>
-                    setEditShortCode(
-                      shortLinkConfig.toEditableShortCode(e.target.value),
-                    )
-                  }
-                  className="flex-1 rounded-none border-0 focus-visible:ring-0"
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={closeEditPopup}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveEditUrl}>
-              <Plus />
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {editing && (
+        <LinkFormDialog
+          title="Edit link"
+          description="Changes apply to everyone who opens this short link."
+          submitLabel="Save changes"
+          initial={editing}
+          onSubmit={async (values) => {
+            await updateUrl.mutateAsync({
+              id: editing.id,
+              ...values,
+              expiresAt: editing.expiresAt,
+            });
+            notify("Link updated.");
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       {/* QR CODE DIALOG, IMPORTANT */}
       <QRCodeDialog url={qrUrl} onClose={() => setQrUrl(null)} />
 
-      {/* DELETE ALERT DIALOG */}
-      <AlertDialog
-        open={showDeletePopup}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDeletePopup(false);
-            setSelectedLink(null);
-          }
-        }}
-      >
-        <AlertDialogContent className="sm:max-w-[420px]">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="">Delete Link</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this link? This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {selectedLink && (
-            <div className="min-w-0 rounded-lg border border-border bg-muted/35 p-4">
-              <p className="truncate text-sm font-semibold">
-                {shortLinkConfig.buildShortUrl(selectedLink.shortCode)}
-              </p>
-              <p className="truncate text-sm text-muted-foreground">
-                {selectedLink.originalUrl}
-              </p>
-            </div>
-          )}
-
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteUrl} variant="delete">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Delete link"
+        description="Are you sure you want to delete this link? This action cannot be undone."
+        link={deleting}
+        confirmLabel="Delete"
+        pendingLabel="Deleting..."
+        variant="delete"
+        isPending={deleteUrl.isPending}
+        error={
+          deleteUrl.isError
+            ? linkErrorMessage(
+                deleteUrl.error,
+                "The link could not be deleted. Please try again.",
+              )
+            : null
+        }
+        onConfirm={handleDeleteUrl}
+        onClose={() => setDeleting(null)}
+      />
     </PageLayout>
   );
 };
@@ -808,17 +545,21 @@ const UrlShortenerPage = () => {
     if (
       workspaceId !== "personal" &&
       workspaces.data &&
+      // A workspace created a moment ago is missing until the list reloads.
+      !workspaces.isFetching &&
       !workspaces.data.data.some((workspace) => workspace.id === workspaceId)
     ) {
       setWorkspaceId("personal");
     }
-  }, [workspaceId, workspaces.data]);
+  }, [workspaceId, workspaces.data, workspaces.isFetching]);
 
   const switcher = (
     <WorkspaceSwitcher
       value={workspaceId}
       workspaces={workspaces.data?.data ?? []}
       isLoading={workspaces.isLoading}
+      isError={workspaces.isError && !workspaces.isFetching}
+      onRetry={workspaces.refetch}
       onChange={setWorkspaceId}
     />
   );
