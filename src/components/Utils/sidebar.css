@@ -1,16 +1,44 @@
 .dashboard-layout {
   --sidebar-expanded-width: 272px;
-  --sidebar-width: var(--sidebar-expanded-width);
+  --sidebar-width: min(var(--sidebar-expanded-width), calc(100vw - 2rem));
+  --sidebar-gutter: 20px;
+  --sidebar-nav-inset: 16px;
   --sidebar-duration: 310ms;
   --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dashboard-sidebar {
-  width: min(var(--sidebar-expanded-width), calc(100vw - 2rem));
+  width: var(--sidebar-width);
 }
 
-.sidebar-body {
-  padding-inline: 20px;
+.sidebar-header {
+  padding: 20px var(--sidebar-gutter) 16px;
+}
+
+/* The fade matches the padding, so it only touches links that scroll past. */
+.sidebar-nav {
+  padding-block: var(--sidebar-nav-inset);
+  padding-left: var(--sidebar-gutter);
+  mask-image: linear-gradient(
+    transparent,
+    black var(--sidebar-nav-inset) calc(100% - var(--sidebar-nav-inset)),
+    transparent
+  );
+  scrollbar-width: thin;
+}
+
+/* A fixed width keeps the links aligned when a scrollbar appears beside them. */
+.sidebar-nav-list {
+  width: calc(var(--sidebar-width) - 2 * var(--sidebar-gutter));
+  gap: 20px;
+}
+
+.sidebar-nav-group {
+  gap: 4px;
+}
+
+.sidebar-footer {
+  padding: 16px var(--sidebar-gutter) 20px;
 }
 
 .sidebar-brand {
@@ -27,6 +55,32 @@
 
 .sidebar-label {
   white-space: nowrap;
+}
+
+@media (max-height: 700px) {
+  .sidebar-header {
+    padding-block: 12px 8px;
+  }
+
+  .dashboard-layout {
+    --sidebar-nav-inset: 8px;
+  }
+
+  .sidebar-nav-list {
+    gap: 12px;
+  }
+
+  .sidebar-nav-group {
+    gap: 0;
+  }
+
+  .sidebar-footer {
+    padding-block: 12px;
+  }
+
+  .sidebar-copyright {
+    display: none;
+  }
 }
 
 @media (width < 1024px) {
@@ -57,10 +111,10 @@
 @media (min-width: 1024px) {
   .dashboard-layout[data-sidebar-collapsed="true"] {
     --sidebar-width: 72px;
+    --sidebar-gutter: 14px;
   }
 
   .dashboard-sidebar {
-    width: var(--sidebar-width);
     transition: width var(--sidebar-duration) var(--sidebar-ease);
   }
 
@@ -70,10 +124,15 @@
     min-width: 44px;
   }
 
-  .sidebar-body,
+  .sidebar-header,
+  .sidebar-nav,
+  .sidebar-nav-list,
+  .sidebar-footer,
   .sidebar-brand,
+  .sidebar-logo,
   .sidebar-toggle-chevron {
     transition:
+      width var(--sidebar-duration) var(--sidebar-ease),
       padding var(--sidebar-duration) var(--sidebar-ease),
       transform var(--sidebar-duration) var(--sidebar-ease);
   }
@@ -112,12 +171,13 @@
     transition: max-height var(--sidebar-duration) var(--sidebar-ease);
   }
 
-  [data-sidebar-collapsed="true"] .sidebar-body {
-    padding-inline: 14px;
+  [data-sidebar-collapsed="true"] .sidebar-brand {
+    padding-inline: 6px;
   }
 
-  [data-sidebar-collapsed="true"] .sidebar-brand {
-    padding-inline: 2px;
+  /* The smaller logo clears the toggle on the sidebar edge. */
+  [data-sidebar-collapsed="true"] .sidebar-logo {
+    width: 32px;
   }
 
   [data-sidebar-collapsed="true"] .sidebar-link {
