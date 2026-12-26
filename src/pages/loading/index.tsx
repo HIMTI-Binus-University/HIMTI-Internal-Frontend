@@ -158,7 +158,7 @@ const RedirectLoadingPage = () => {
         <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl items-center justify-center">
           <StatusCard
             title="Link Error"
-            description="The backend returned the following status for this short link."
+            description="This short link could not be opened."
           >
             <div className="space-y-5">
               <div className="rounded-2xl border border-dashed border-semantic-border bg-semantic-muted/30 px-6 py-5">

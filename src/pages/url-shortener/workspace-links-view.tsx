@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import axios from "axios";
 import {
-  AlertCircle,
   ArrowRight,
   BriefcaseBusiness,
   CalendarDays,
   Check,
   Copy,
   Link2,
+  Link2Off,
   Paperclip,
   Pencil,
   Plus,
@@ -34,16 +33,7 @@ import {
   PaginationFooter,
   SearchField,
 } from "@/components/Utils";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useNotification } from "@/components/notification";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,32 +52,26 @@ import {
   canManageWorkspace,
   getWorkspaceRole,
   type WorkspaceLink,
-  type WorkspaceLinkInput,
 } from "@/types/link-workspace";
-import { formatUrlCreatedAt } from "@/utils/url-shortener";
+import {
+  useCopyLink,
+  usePressOnce,
+  useReturnFocus,
+} from "@/hooks/url-shortener";
+import { formatUrlCreatedAt, linkErrorMessage } from "@/utils/url-shortener";
 import { QRCodeDialog } from ".";
+import { ConfirmDialog } from "./confirm-dialog";
+import {
+  paginationClass,
+  scrollableDialog,
+  workspaceActionsClass,
+} from "./layout-classes";
+import { LinkFormDialog } from "./link-form-dialog";
+import { LoadError } from "./load-error";
 import { WorkspaceMembers } from "./workspace-members";
 
 const PAGE_SIZE = 10;
-
-const getWorkspaceErrorMessage = (error: unknown, fallback: string) => {
-  if (!axios.isAxiosError(error)) return fallback;
-  const message = error.response?.data?.msg;
-  return typeof message === "string" ? message : fallback;
-};
-
-const normalizeUrl = (value: string) => {
-  const candidate = /^https?:\/\//i.test(value.trim())
-    ? value.trim()
-    : `https://${value.trim()}`;
-  try {
-    const url = new URL(candidate);
-    url.hostname = url.hostname.replace(/^www\./i, "");
-    return url.toString();
-  } catch {
-    return candidate;
-  }
-};
+const ATTACH_PAGE_SIZE = 20;
 
 export function WorkspaceLinksView({
   workspaceId,
@@ -106,7 +90,8 @@ export function WorkspaceLinksView({
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [workspaceFormOpen, setWorkspaceFormOpen] = useState(false);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { copiedUrl, copy } = useCopyLink();
+  const notify = useNotification();
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -127,6 +112,8 @@ export function WorkspaceLinksView({
   const me = useGetMe();
   const deactivate = useDeactivateWorkspaceLink(workspaceId);
   const archive = useArchiveWorkspace(workspaceId);
+  const createLink = useCreateWorkspaceLink(workspaceId);
+  const updateLink = useUpdateWorkspaceLink(workspaceId);
   const current = workspace.data;
   const isAdmin = me.data?.roles.includes("Admin") ?? false;
   const role = current ? getWorkspaceRole(current, me.data?.id) : undefined;
@@ -141,6 +128,10 @@ export function WorkspaceLinksView({
     );
   });
   const totalPages = Math.max(1, Math.ceil(filteredLinks.length / PAGE_SIZE));
+  useEffect(() => {
+    // Deactivating the last link of the last page would leave it empty.
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
   const visibleLinks = filteredLinks.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
@@ -150,18 +141,14 @@ export function WorkspaceLinksView({
     <PageLayout
       icon={Link2}
       title={current?.name ?? "Link workspace"}
-      actions={
-        <div className="flex items-center gap-2">{workspaceSwitcher}</div>
-      }
+      actions={<div className={workspaceActionsClass}>{workspaceSwitcher}</div>}
     >
-      {workspace.isError ? (
-        <div
-          role="alert"
-          className="flex gap-3 rounded-xl border border-semantic-danger-border bg-semantic-danger-background p-4 text-sm text-semantic-danger"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" /> This workspace could not
-          be loaded.
-        </div>
+      {!current && workspace.isError ? (
+        <LoadError
+          message="This workspace could not be loaded."
+          isRetrying={workspace.isFetching}
+          onRetry={workspace.refetch}
+        />
       ) : !current ? (
         <p className="text-sm text-muted-foreground">Loading workspace...</p>
       ) : (
@@ -177,13 +164,15 @@ export function WorkspaceLinksView({
                       {isAdmin && !role ? "ADMIN" : (role ?? "MEMBER")}
                     </span>
                   </div>
-                  <h2 className="text-xl font-bold">{current.name}</h2>
-                  <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                  <h2 className="text-xl font-bold [overflow-wrap:anywhere]">
+                    {current.name}
+                  </h2>
+                  <p className="mt-1 max-w-2xl [overflow-wrap:anywhere] text-sm text-muted-foreground">
                     {current.description ||
                       "A shared home for your team's short links."}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {canEditLinks && (
                     <Button
                       variant="outline"
@@ -212,7 +201,7 @@ export function WorkspaceLinksView({
               <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold">
-                    Shared links ({links.data?.length ?? 0})
+                    Shared links{links.data && ` (${links.data.length})`}
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Everyone in this workspace can access these links.
@@ -230,7 +219,10 @@ export function WorkspaceLinksView({
                     <Button
                       size="sm"
                       variant="destructive"
-                      onClick={() => setArchiveOpen(true)}
+                      onClick={() => {
+                        archive.reset();
+                        setArchiveOpen(true);
+                      }}
                     >
                       Archive
                     </Button>
@@ -251,10 +243,12 @@ export function WorkspaceLinksView({
                 <p className="text-sm text-muted-foreground">
                   Loading links...
                 </p>
-              ) : links.isError ? (
-                <p role="alert" className="text-sm text-semantic-danger">
-                  Links could not be loaded.
-                </p>
+              ) : !links.data ? (
+                <LoadError
+                  message="Links could not be loaded."
+                  isRetrying={links.isFetching}
+                  onRetry={links.refetch}
+                />
               ) : !visibleLinks.length ? (
                 <EmptyState
                   icon={Link2}
@@ -266,97 +260,99 @@ export function WorkspaceLinksView({
                   description={
                     debouncedSearch
                       ? "Try another short code or target URL."
-                      : "Create a link or attach one you own."
+                      : canEditLinks
+                        ? "Create a link or attach one you own."
+                        : "Links added to this workspace will appear here."
                   }
                 />
               ) : (
                 <div>
-                  {visibleLinks.map((link) => (
-                    <article
-                      key={link.id}
-                      className="-mx-5 flex min-w-0 max-w-[calc(100%+2.5rem)] items-start justify-between gap-3 border-t border-border px-5 py-4 first:border-t-0 max-sm:flex-col max-sm:gap-4"
-                    >
-                      <div className="min-w-0 flex-1 space-y-2 max-sm:w-full">
-                        <p className="break-all whitespace-normal font-semibold">
-                          {shortLinkConfig.buildShortUrl(link.url.shortCode)}
-                        </p>
-                        <p className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
-                          <ArrowRight className="mt-0.5 h-4 w-4 shrink-0" />
-                          <span className="min-w-0 flex-1 break-all whitespace-normal">
-                            {link.url.originalUrl}
-                          </span>
-                        </p>
-                        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <CalendarDays className="h-4 w-4" />{" "}
-                            {formatUrlCreatedAt(link.createdAt)}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <UserRound className="h-4 w-4" />{" "}
-                            {link.creator?.name ?? "Unknown"}
-                          </span>
+                  {visibleLinks.map((link) => {
+                    const shortUrl = shortLinkConfig.buildShortUrl(
+                      link.url.shortCode,
+                    );
+                    return (
+                      <article
+                        key={link.id}
+                        className="-mx-5 flex min-w-0 max-w-[calc(100%+2.5rem)] items-start justify-between gap-3 border-t border-border px-5 py-4 first:border-t-0 max-sm:flex-col max-sm:gap-4"
+                      >
+                        <div className="min-w-0 flex-1 space-y-2 max-sm:w-full">
+                          <p className="break-all whitespace-normal font-semibold">
+                            {shortUrl}
+                          </p>
+                          <p className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
+                            <ArrowRight className="mt-0.5 h-4 w-4 shrink-0" />
+                            <span className="min-w-0 flex-1 break-all whitespace-normal">
+                              {link.url.originalUrl}
+                            </span>
+                          </p>
+                          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <CalendarDays className="h-4 w-4" />{" "}
+                              {formatUrlCreatedAt(link.createdAt)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <UserRound className="h-4 w-4" />{" "}
+                              {link.creator?.name ?? "Unknown"}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <IconButton
-                          label={
-                            copiedId === link.id
-                              ? "Link copied"
-                              : "Copy short link"
-                          }
-                          tone="primary"
-                          onClick={() => {
-                            navigator.clipboard.writeText(
-                              shortLinkConfig.buildShortUrl(link.url.shortCode),
-                            );
-                            setCopiedId(link.id);
-                            window.setTimeout(() => setCopiedId(null), 1500);
-                          }}
-                        >
-                          {copiedId === link.id ? <Check /> : <Copy />}
-                        </IconButton>
-                        <IconButton
-                          label="Generate QR code"
-                          tone="primary"
-                          onClick={() =>
-                            setQrUrl(
-                              shortLinkConfig.buildShortUrl(link.url.shortCode),
-                            )
-                          }
-                        >
-                          <QrCode />
-                        </IconButton>
-                        {canEditLinks && (
+                        <div className="flex shrink-0 items-center gap-1">
                           <IconButton
-                            label="Edit link"
+                            label={
+                              copiedUrl === shortUrl
+                                ? "Link copied"
+                                : "Copy short link"
+                            }
                             tone="primary"
-                            onClick={() => {
-                              setEditing(link);
-                              setFormOpen(true);
-                            }}
+                            onClick={() => copy(shortUrl)}
                           >
-                            <Pencil />
+                            {copiedUrl === shortUrl ? <Check /> : <Copy />}
                           </IconButton>
-                        )}
-                        {canEditLinks && (
                           <IconButton
-                            label="Deactivate link"
-                            tone="danger"
-                            onClick={() => setDeactivating(link)}
+                            label="Generate QR code"
+                            tone="primary"
+                            onClick={() => setQrUrl(shortUrl)}
                           >
-                            <Link2 />
+                            <QrCode />
                           </IconButton>
-                        )}
-                      </div>
-                    </article>
-                  ))}
+                          {canEditLinks && (
+                            <IconButton
+                              label="Edit link"
+                              tone="primary"
+                              onClick={() => {
+                                setEditing(link);
+                                setFormOpen(true);
+                              }}
+                            >
+                              <Pencil />
+                            </IconButton>
+                          )}
+                          {canEditLinks && (
+                            <IconButton
+                              label="Deactivate link"
+                              tone="danger"
+                              onClick={() => {
+                                deactivate.reset();
+                                setDeactivating(link);
+                              }}
+                            >
+                              <Link2Off />
+                            </IconButton>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
                   {totalPages > 1 && (
-                    <PaginationFooter
-                      label={`Page ${page} of ${totalPages}`}
-                      page={page}
-                      totalPages={totalPages}
-                      onPageChange={setPage}
-                    />
+                    <div className={paginationClass}>
+                      <PaginationFooter
+                        label={`Page ${page} of ${totalPages}`}
+                        page={page}
+                        totalPages={totalPages}
+                        onPageChange={setPage}
+                      />
+                    </div>
                   )}
                 </div>
               )}
@@ -373,120 +369,122 @@ export function WorkspaceLinksView({
         </div>
       )}
 
-      {current && (
+      {formOpen && (
         <LinkFormDialog
-          workspaceId={workspaceId}
-          open={formOpen}
-          link={editing}
+          title={editing ? "Edit shared link" : "Create shared link"}
+          description="This link is available to everyone in the workspace."
+          submitLabel={editing ? "Save changes" : "Create link"}
+          initial={editing?.url}
+          onSubmit={async (values) => {
+            if (editing) {
+              await updateLink.mutateAsync({ id: editing.id, ...values });
+              notify("Link updated.");
+            } else {
+              await createLink.mutateAsync(values);
+              notify("Link created.");
+            }
+          }}
           onClose={() => {
             setFormOpen(false);
             setEditing(null);
           }}
         />
       )}
-      {current && canManage && (
+      {current && workspaceFormOpen && (
         <WorkspaceFormDialog
           workspace={current}
-          open={workspaceFormOpen}
           onClose={() => setWorkspaceFormOpen(false)}
         />
       )}
-      {canEditLinks && (
+      {attachOpen && (
         <AttachLinkDialog
           workspaceId={workspaceId}
-          open={attachOpen}
           onClose={() => setAttachOpen(false)}
         />
       )}
       <QRCodeDialog url={qrUrl} onClose={() => setQrUrl(null)} />
-      <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Archive workspace?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Archived workspaces cannot be edited and will leave the active
-              workspace list.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={archive.isPending}
-              onClick={() =>
-                archive.mutate(undefined, {
-                  onSuccess: () => setArchiveOpen(false),
-                })
-              }
-            >
-              Archive
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
+      <ConfirmDialog
+        open={archiveOpen}
+        title="Archive workspace?"
+        description="Archived workspaces cannot be edited and will leave the active workspace list."
+        confirmLabel="Archive"
+        pendingLabel="Archiving..."
+        variant="destructive"
+        isPending={archive.isPending}
+        error={
+          archive.isError
+            ? linkErrorMessage(
+                archive.error,
+                "The workspace could not be archived. Please try again.",
+              )
+            : null
+        }
+        onConfirm={() =>
+          archive.mutate(undefined, {
+            onSuccess: () => {
+              setArchiveOpen(false);
+              notify("Workspace archived.");
+            },
+          })
+        }
+        onClose={() => setArchiveOpen(false)}
+      />
+      <ConfirmDialog
         open={!!deactivating}
-        onOpenChange={(open) => !open && setDeactivating(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Deactivate shared link?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The short URL will stop redirecting. This action cannot be
-              reversed here.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="delete"
-              onClick={() =>
-                deactivating &&
-                deactivate.mutate(deactivating.id, {
-                  onSuccess: () => setDeactivating(null),
-                })
-              }
-            >
-              Deactivate
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Deactivate shared link?"
+        description="The short URL will stop redirecting. This action cannot be reversed here."
+        link={deactivating?.url}
+        confirmLabel="Deactivate"
+        pendingLabel="Deactivating..."
+        variant="delete"
+        isPending={deactivate.isPending}
+        error={
+          deactivate.isError
+            ? linkErrorMessage(
+                deactivate.error,
+                "The link could not be deactivated. Please try again.",
+              )
+            : null
+        }
+        onConfirm={() =>
+          deactivating &&
+          deactivate.mutate(deactivating.id, {
+            onSuccess: () => {
+              setDeactivating(null);
+              notify("Link deactivated.");
+            },
+          })
+        }
+        onClose={() => setDeactivating(null)}
+      />
     </PageLayout>
   );
 }
 
 function WorkspaceFormDialog({
   workspace,
-  open,
   onClose,
 }: {
   workspace: { id: string; name: string; description: string | null };
-  open: boolean;
   onClose: () => void;
 }) {
   const [name, setName] = useState(workspace.name);
   const [description, setDescription] = useState(workspace.description ?? "");
   const update = useUpdateWorkspace(workspace.id);
+  const returnFocus = useReturnFocus();
+  const pressOnce = usePressOnce(update.isPending);
 
-  useEffect(() => {
-    if (open) {
-      setName(workspace.name);
-      setDescription(workspace.description ?? "");
-    }
-  }, [open, workspace.description, workspace.name]);
+  const notify = useNotification();
 
   return (
     <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          update.reset();
-          onClose();
-        }
-      }}
+      open
+      onOpenChange={(next) => !next && !update.isPending && onClose()}
     >
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent
+        {...returnFocus}
+        className={`${scrollableDialog} sm:max-w-[480px]`}
+      >
         <DialogHeader>
           <DialogTitle>Edit workspace</DialogTitle>
           <DialogDescription>
@@ -497,9 +495,17 @@ function WorkspaceFormDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            update.mutate(
-              { name: name.trim(), description: description.trim() || null },
-              { onSuccess: onClose },
+            if (!name.trim()) return;
+            pressOnce(() =>
+              update.mutate(
+                { name: name.trim(), description: description.trim() || null },
+                {
+                  onSuccess: () => {
+                    notify("Workspace updated.");
+                    onClose();
+                  },
+                },
+              ),
             );
           }}
         >
@@ -531,14 +537,19 @@ function WorkspaceFormDialog({
           </div>
           {update.isError && (
             <p role="alert" className="text-sm text-semantic-danger">
-              {getWorkspaceErrorMessage(
+              {linkErrorMessage(
                 update.error,
-                "The workspace could not be updated.",
+                "The workspace could not be updated. Please try again.",
               )}
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={update.isPending}
+              onClick={onClose}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={!name.trim() || update.isPending}>
@@ -551,139 +562,51 @@ function WorkspaceFormDialog({
   );
 }
 
-function LinkFormDialog({
-  workspaceId,
-  open,
-  link,
-  onClose,
-}: {
-  workspaceId: string;
-  open: boolean;
-  link: WorkspaceLink | null;
-  onClose: () => void;
-}) {
-  const [originalUrl, setOriginalUrl] = useState("");
-  const [shortCode, setShortCode] = useState("");
-  const create = useCreateWorkspaceLink(workspaceId);
-  const update = useUpdateWorkspaceLink(workspaceId);
-  const mutation = link ? update : create;
-
-  useEffect(() => {
-    if (open) {
-      setOriginalUrl(link?.url.originalUrl ?? "");
-      setShortCode(
-        shortLinkConfig.toEditableShortCode(link?.url.shortCode ?? ""),
-      );
-    }
-  }, [link, open]);
-
-  const submit = () => {
-    const payload: WorkspaceLinkInput = {
-      originalUrl: normalizeUrl(originalUrl),
-      shortCode: shortLinkConfig.toEditableShortCode(shortCode),
-    };
-    if (link)
-      update.mutate({ id: link.id, ...payload }, { onSuccess: onClose });
-    else create.mutate(payload, { onSuccess: onClose });
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
-          <DialogTitle>
-            {link ? "Edit shared link" : "Create shared link"}
-          </DialogTitle>
-          <DialogDescription>
-            This link is available to everyone in the workspace.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <div>
-            <Label htmlFor="shared-target" className="mb-2">
-              Target link
-            </Label>
-            <Input
-              id="shared-target"
-              required
-              value={originalUrl}
-              onChange={(event) => setOriginalUrl(event.target.value)}
-              placeholder="https://himti.or.id"
-            />
-          </div>
-          <div>
-            <Label htmlFor="shared-code" className="mb-2">
-              Short link
-            </Label>
-            <div className="mt-1 flex overflow-hidden rounded-lg border border-input">
-              <span className="flex min-w-0 max-w-full shrink items-center truncate bg-muted px-3 text-sm font-semibold text-muted-foreground max-md:hidden">
-                {shortLinkConfig.displayPrefix}
-              </span>
-              <Input
-                id="shared-code"
-                required
-                value={shortCode}
-                onChange={(event) =>
-                  setShortCode(
-                    link
-                      ? shortLinkConfig.toEditableShortCode(event.target.value)
-                      : event.target.value,
-                  )
-                }
-                className="flex-1 rounded-none border-0 focus-visible:ring-0"
-                minLength={3}
-                maxLength={100}
-                pattern="[a-zA-Z0-9]+"
-                title="Use only letters and numbers"
-                placeholder="event2026"
-              />
-            </div>
-          </div>
-          {mutation.isError && (
-            <p role="alert" className="text-sm text-semantic-danger">
-              The link could not be saved. Check that the short code is
-              available.
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                !originalUrl.trim() || !shortCode.trim() || mutation.isPending
-              }
-            >
-              {mutation.isPending ? "Saving..." : "Save link"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function AttachLinkDialog({
   workspaceId,
-  open,
   onClose,
 }: {
   workspaceId: string;
-  open: boolean;
   onClose: () => void;
 }) {
-  const personalLinks = useGetUrlList({ page: 1, limit: 100 });
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const notify = useNotification();
   const attach = useAttachWorkspaceLink(workspaceId);
+  const returnFocus = useReturnFocus();
+  const pressOnce = usePressOnce(attach.isPending);
+  const personalLinks = useGetUrlList({
+    page,
+    limit: ATTACH_PAGE_SIZE,
+    search: debouncedSearch,
+  });
+  const links = personalLinks.data?.data ?? [];
+  const loadedPages = personalLinks.data?.meta.totalPages;
+  // Kept while the next page loads, so the page buttons stay in place.
+  const [totalPages, setTotalPages] = useState(0);
+
+  useEffect(() => {
+    if (loadedPages !== undefined) setTotalPages(loadedPages);
+  }, [loadedPages]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      350,
+    );
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-[560px]">
+    <Dialog
+      open
+      onOpenChange={(next) => !next && !attach.isPending && onClose()}
+    >
+      <DialogContent
+        {...returnFocus}
+        className={`${scrollableDialog} sm:max-w-[560px]`}
+      >
         <DialogHeader>
           <DialogTitle>Attach a personal link</DialogTitle>
           <DialogDescription>
@@ -691,46 +614,109 @@ function AttachLinkDialog({
             with this workspace.
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-          {personalLinks.isLoading ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              Loading your links...
-            </p>
-          ) : personalLinks.data?.data.length ? (
-            personalLinks.data.data.map((link) => (
-              <div key={link.id} className="flex items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">
-                    {shortLinkConfig.buildShortUrl(link.shortCode)}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {link.originalUrl}
-                  </p>
+        <SearchField
+          id="attach-link-search"
+          label="Search your links"
+          placeholder="Search by short code or target URL..."
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          className="relative w-full"
+        />
+        {personalLinks.isError && !personalLinks.data ? (
+          <LoadError
+            message="Your links could not be loaded."
+            isRetrying={personalLinks.isFetching}
+            onRetry={personalLinks.refetch}
+          />
+        ) : (
+          <div className="h-80 max-h-[45dvh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
+            {personalLinks.isLoading ? (
+              <p className="p-4 text-sm text-muted-foreground">
+                Loading your links...
+              </p>
+            ) : links.length ? (
+              links.map((link) => (
+                <div key={link.id} className="flex items-center gap-3 p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-all text-sm font-semibold">
+                      {shortLinkConfig.buildShortUrl(link.shortCode)}
+                    </p>
+                    <p className="line-clamp-2 break-all text-xs text-muted-foreground">
+                      {link.originalUrl}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Attach ${link.shortCode}`}
+                    disabled={attach.isPending}
+                    onClick={() =>
+                      pressOnce(() =>
+                        attach.mutate(link.id, {
+                          onSuccess: () => {
+                            notify("Link attached.");
+                            onClose();
+                          },
+                        }),
+                      )
+                    }
+                  >
+                    {attach.isPending && attach.variables === link.id
+                      ? "Attaching..."
+                      : "Attach"}
+                  </Button>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={attach.isPending}
-                  onClick={() => attach.mutate(link.id, { onSuccess: onClose })}
-                >
-                  Attach
-                </Button>
-              </div>
-            ))
-          ) : (
-            <p className="p-4 text-sm text-muted-foreground">
-              No active personal links are available.
+              ))
+            ) : (
+              <p className="p-4 text-sm text-muted-foreground">
+                {debouncedSearch
+                  ? "No links match your search."
+                  : "No active personal links are available."}
+              </p>
+            )}
+          </div>
+        )}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              Page {page} of {totalPages}
             </p>
-          )}
-        </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
         {attach.isError && (
           <p role="alert" className="text-sm text-semantic-danger">
-            This link could not be attached. It may already belong to a
-            workspace.
+            {linkErrorMessage(
+              attach.error,
+              "This link could not be attached. Please try again.",
+              "This link already belongs to a workspace.",
+            )}
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            variant="outline"
+            disabled={attach.isPending}
+            onClick={onClose}
+          >
             Close
           </Button>
         </DialogFooter>

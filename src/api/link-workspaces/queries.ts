@@ -13,6 +13,9 @@ import type {
   WorkspaceStatus,
 } from "@/types/link-workspace";
 
+/** Reports an error right away instead of waiting for the connection. */
+export const failWhenOffline = { networkMode: "always" } as const;
+
 export const workspacePath = (
   template: string,
   values: Record<string, string>,
@@ -100,6 +103,7 @@ const useInvalidateWorkspace = (workspaceId?: string) => {
 export const useCreateWorkspace = () => {
   const invalidate = useInvalidateWorkspace();
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (payload: { name: string; description?: string | null }) =>
       apiClient
         .post<ApiEnvelope<LinkWorkspace>>(Api.linkWorkspaces, payload)
@@ -111,6 +115,7 @@ export const useCreateWorkspace = () => {
 export const useUpdateWorkspace = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (payload: { name?: string; description?: string | null }) =>
       apiClient
         .put<ApiEnvelope<LinkWorkspace>>(
@@ -125,6 +130,7 @@ export const useUpdateWorkspace = (workspaceId: string) => {
 export const useArchiveWorkspace = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: () =>
       apiClient
         .patch<ApiEnvelope<LinkWorkspace>>(
@@ -139,6 +145,7 @@ export const useArchiveWorkspace = (workspaceId: string) => {
 export const useCreateWorkspaceLink = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (payload: WorkspaceLinkInput) =>
       apiClient
         .post<ApiEnvelope<WorkspaceLink>>(
@@ -153,6 +160,7 @@ export const useCreateWorkspaceLink = (workspaceId: string) => {
 export const useUpdateWorkspaceLink = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: ({ id, ...payload }: WorkspaceLinkInput & { id: string }) =>
       apiClient
         .put<ApiEnvelope<WorkspaceLink>>(
@@ -167,6 +175,7 @@ export const useUpdateWorkspaceLink = (workspaceId: string) => {
 export const useDeactivateWorkspaceLink = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (linkId: string) =>
       apiClient
         .patch<ApiEnvelope<WorkspaceLink>>(
@@ -185,6 +194,7 @@ export const useAttachWorkspaceLink = (workspaceId: string) => {
   const client = useQueryClient();
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (urlId: string) =>
       apiClient
         .post<ApiEnvelope<WorkspaceLink>>(
@@ -202,6 +212,7 @@ export const useAttachWorkspaceLink = (workspaceId: string) => {
 export const useAddWorkspaceMember = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (payload: {
       userId: string;
       role: Exclude<WorkspaceRole, "OWNER">;
@@ -220,6 +231,7 @@ export const useUpdateWorkspaceMember = (workspaceId: string) => {
   const client = useQueryClient();
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: ({ userId, role }: { userId: string; role: WorkspaceRole }) =>
       apiClient
         .patch<ApiEnvelope<WorkspaceMember>>(
@@ -258,6 +270,7 @@ export const useUpdateWorkspaceMember = (workspaceId: string) => {
 export const useRemoveWorkspaceMember = (workspaceId: string) => {
   const invalidate = useInvalidateWorkspace(workspaceId);
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (userId: string) =>
       apiClient
         .delete<ApiEnvelope<WorkspaceMember>>(

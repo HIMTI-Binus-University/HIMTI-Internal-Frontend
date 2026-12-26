@@ -7,6 +7,7 @@ import { WorkspaceMembers } from "./workspace-members";
 const mutate = vi.fn();
 const updateMutate = vi.fn();
 const removeMutate = vi.fn();
+const updateError = vi.hoisted(() => ({ current: null as Error | null }));
 
 vi.mock("@/api/link-workspaces/queries", () => ({
   useWorkspaceMembers: () => ({
@@ -14,13 +15,25 @@ vi.mock("@/api/link-workspaces/queries", () => ({
     isLoading: false,
     isError: false,
   }),
-  useAddWorkspaceMember: () => ({ mutate, isPending: false, isError: false }),
-  useUpdateWorkspaceMember: () => ({
-    mutate: updateMutate,
+  useAddWorkspaceMember: () => ({
+    mutate,
+    reset: vi.fn(),
     isPending: false,
     isError: false,
   }),
-  useRemoveWorkspaceMember: () => ({ mutate: removeMutate }),
+  useUpdateWorkspaceMember: () => ({
+    mutate: updateMutate,
+    reset: vi.fn(),
+    isPending: false,
+    isError: updateError.current !== null,
+    error: updateError.current,
+  }),
+  useRemoveWorkspaceMember: () => ({
+    mutate: removeMutate,
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("@/api/rbac/queries", () => ({
@@ -77,6 +90,7 @@ const ownerWorkspace = {
 describe("WorkspaceMembers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    updateError.current = null;
   });
 
   it("selects an active user by backend user ID instead of accepting an email payload", () => {
@@ -217,5 +231,43 @@ describe("WorkspaceMembers", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
     );
     expect(updateMutate).not.toHaveBeenCalled();
+  });
+
+  it("asks for confirmation before removing a member", () => {
+    render(
+      <WorkspaceMembers
+        workspace={ownerWorkspace}
+        canManage
+        canSearchUsers
+        currentUserId="owner-user"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Workspace Editor" }),
+    );
+    expect(removeMutate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(removeMutate).toHaveBeenCalledWith(
+      "editor-user",
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("shows an error when a role change fails", () => {
+    updateError.current = new Error("failed");
+    render(
+      <WorkspaceMembers
+        workspace={ownerWorkspace}
+        canManage
+        canSearchUsers
+        currentUserId="owner-user"
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The role could not be changed.",
+    );
   });
 });

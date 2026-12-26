@@ -4,6 +4,7 @@ import {
   useQueryClient,
   UseMutationOptions,
 } from "@tanstack/react-query";
+import { failWhenOffline } from "@/api/link-workspaces/queries";
 import apiClient from "@/config/api-client";
 import { Api } from "@/constants/api";
 import { AxiosError } from "axios";
@@ -16,6 +17,7 @@ import type {
   UrlListResponse,
 } from "@/types/url-shortener";
 import { Status } from "@/types/url-shortener";
+import type { ApiEnvelope } from "@/types/link-workspace";
 
 export const useGetUrlByShortCode = (shortCode: string) => {
   return useQuery({
@@ -58,8 +60,11 @@ export const useMutationCreateUrl = (
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (payload: CreateUrlPayload) =>
-      apiClient.post<UrlItem>(Api.urlCreate, payload).then((res) => res.data),
+      apiClient
+        .post<ApiEnvelope<UrlItem>>(Api.urlCreate, payload)
+        .then((res) => res.data.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["urls"] });
     },
@@ -73,6 +78,7 @@ export const useMutationUpdateUrl = (
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...failWhenOffline,
     mutationFn: (payload: UpdateUrlPayload) => {
       const { id, ...data } = payload;
       const finalPayload = {
@@ -80,8 +86,11 @@ export const useMutationUpdateUrl = (
         ...data,
       };
       return apiClient
-        .put<UrlItem>(Api.urlUpdate.replace(":id", id), finalPayload)
-        .then((res) => res.data);
+        .put<ApiEnvelope<UrlItem>>(
+          Api.urlUpdate.replace(":id", id),
+          finalPayload,
+        )
+        .then((res) => res.data.data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["urls"] });
@@ -96,10 +105,11 @@ export const useMutationDeleteUrl = (
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...failWhenOffline,
     mutationFn: ({ id }: DeleteUrlPayload) =>
       apiClient
-        .patch<UrlItem>(Api.urlDelete.replace(":id", id))
-        .then((res) => res.data),
+        .patch<ApiEnvelope<UrlItem>>(Api.urlDelete.replace(":id", id))
+        .then((res) => res.data.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["urls"] });
     },

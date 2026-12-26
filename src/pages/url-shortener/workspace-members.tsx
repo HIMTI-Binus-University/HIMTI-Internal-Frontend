@@ -9,16 +9,7 @@ import {
 } from "@/api/link-workspaces/queries";
 import { useGetUsers } from "@/api/rbac/queries";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useNotification } from "@/components/notification";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +29,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { LinkWorkspace, WorkspaceRole } from "@/types/link-workspace";
+import { usePressOnce, useReturnFocus } from "@/hooks/url-shortener";
+import { linkErrorMessage } from "@/utils/url-shortener";
+import { ConfirmDialog } from "./confirm-dialog";
+import { scrollableDialog } from "./layout-classes";
+import { LoadError } from "./load-error";
 
 export function WorkspaceMembers({
   workspace,
@@ -58,6 +54,10 @@ export function WorkspaceMembers({
   const [ownershipTarget, setOwnershipTarget] = useState<
     (typeof workspace.members)[number] | null
   >(null);
+  const [removing, setRemoving] = useState<
+    (typeof workspace.members)[number] | null
+  >(null);
+  const notify = useNotification();
   const members = useWorkspaceMembers(workspace.id, canManage);
   const users = useGetUsers(
     {
@@ -69,6 +69,8 @@ export function WorkspaceMembers({
     canManage && canSearchUsers && open,
   );
   const addMember = useAddWorkspaceMember(workspace.id);
+  const returnFocus = useReturnFocus();
+  const pressOnce = usePressOnce(addMember.isPending);
   const updateMember = useUpdateWorkspaceMember(workspace.id);
   const removeMember = useRemoveWorkspaceMember(workspace.id);
 
@@ -94,16 +96,21 @@ export function WorkspaceMembers({
     (member) => member.role === "OWNER",
   );
 
+  const openAdd = () => {
+    addMember.reset();
+    setSearch("");
+    setUserId("");
+    setRole("VIEWER");
+    setOpen(true);
+  };
+
   const submit = () => {
-    if (!userId) return;
     addMember.mutate(
       { userId, role },
       {
         onSuccess: () => {
-          setSearch("");
-          setUserId("");
-          setRole("VIEWER");
           setOpen(false);
+          notify("Member added.");
         },
       },
     );
@@ -117,38 +124,47 @@ export function WorkspaceMembers({
             <Users className="h-4 w-4 text-primary" /> Members
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {workspace.members.length} collaborator
-            {workspace.members.length === 1 ? "" : "s"}
+            {displayedMembers.length} collaborator
+            {displayedMembers.length === 1 ? "" : "s"}
           </p>
         </div>
         {canManage && canSearchUsers && (
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          <Button size="sm" variant="outline" onClick={openAdd}>
             <UserPlus /> Add
           </Button>
         )}
       </div>
 
+      {updateMember.isError && !ownershipTarget && (
+        <p role="alert" className="mb-2 text-sm text-semantic-danger">
+          {linkErrorMessage(
+            updateMember.error,
+            "The role could not be changed. Please try again.",
+          )}
+        </p>
+      )}
+
       {canManage && members.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading members...</p>
-      ) : canManage && members.isError ? (
-        <p role="alert" className="text-sm text-semantic-danger">
-          Members could not be loaded.
-        </p>
+      ) : canManage && members.isError && !members.data ? (
+        <LoadError
+          message="Members could not be loaded."
+          isRetrying={members.isFetching}
+          onRetry={members.refetch}
+        />
       ) : (
         <ul className="divide-y divide-border">
           {displayedMembers.map((member) => (
             <li
               key={member.userId}
-              className="flex min-w-0 items-center gap-3 py-3"
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-3"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
                 {member.user.name.slice(0, 1).toUpperCase()}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">
-                  {member.user.name}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
+              <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                <p className="text-sm font-semibold">{member.user.name}</p>
+                <p className="text-xs text-muted-foreground">
                   {member.user.email}
                 </p>
               </div>
@@ -162,13 +178,15 @@ export function WorkspaceMembers({
                   {member.role[0] + member.role.slice(1).toLowerCase()}
                 </span>
               ) : (
-                <>
+                <div className="flex items-center gap-1 max-sm:ml-12 xl:ml-12">
                   <Select
                     value={member.role}
+                    disabled={updateMember.isPending}
                     onValueChange={(next) => {
                       const nextRole = next as WorkspaceRole;
                       if (!nextRole || nextRole === member.role) return;
                       if (nextRole === "OWNER") {
+                        updateMember.reset();
                         setOwnershipTarget(member);
                         return;
                       }
@@ -195,11 +213,14 @@ export function WorkspaceMembers({
                   <IconButton
                     label={`Remove ${member.user.name}`}
                     tone="danger"
-                    onClick={() => removeMember.mutate(member.userId)}
+                    onClick={() => {
+                      removeMember.reset();
+                      setRemoving(member);
+                    }}
                   >
                     <Trash2 />
                   </IconButton>
-                </>
+                </div>
               )}
             </li>
           ))}
@@ -208,12 +229,20 @@ export function WorkspaceMembers({
 
       {canManage && !canSearchUsers && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Adding members requires user-directory access (`manage_users`).
+          Adding members requires user-directory access (manage_users).
         </p>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-[520px]">
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!addMember.isPending) setOpen(next);
+        }}
+      >
+        <DialogContent
+          {...returnFocus}
+          className={`${scrollableDialog} sm:max-w-[520px]`}
+        >
           <DialogHeader>
             <DialogTitle>Add member</DialogTitle>
             <DialogDescription>
@@ -224,7 +253,7 @@ export function WorkspaceMembers({
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
-              submit();
+              if (userId) pressOnce(submit);
             }}
           >
             <div>
@@ -249,13 +278,19 @@ export function WorkspaceMembers({
                   <p className="p-3 text-sm text-muted-foreground">
                     Searching users...
                   </p>
+                ) : users.isError ? (
+                  <p role="alert" className="p-3 text-sm text-semantic-danger">
+                    Users could not be loaded. Change the search or reopen this
+                    form to try again.
+                  </p>
                 ) : candidates.length ? (
                   candidates.map((user) => (
                     <button
                       key={user.id}
                       type="button"
+                      aria-pressed={userId === user.id}
                       onClick={() => setUserId(user.id)}
-                      className={`flex w-full items-center justify-between gap-3 border-b border-border p-3 text-left text-sm last:border-0 ${userId === user.id ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
+                      className={`flex w-full items-center justify-between gap-3 border-b border-border p-3 text-left text-sm last:border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${userId === user.id ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
                     >
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">
@@ -324,13 +359,18 @@ export function WorkspaceMembers({
             </div>
             {addMember.isError && (
               <p role="alert" className="text-sm text-semantic-danger">
-                Could not add this user. They may already be a member.
+                {linkErrorMessage(
+                  addMember.error,
+                  "This person could not be added. Please try again.",
+                  "This person is already a member.",
+                )}
               </p>
             )}
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
+                disabled={addMember.isPending}
                 onClick={() => setOpen(false)}
               >
                 Cancel
@@ -343,45 +383,66 @@ export function WorkspaceMembers({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
+      <ConfirmDialog
+        open={!!removing}
+        title="Remove member?"
+        description={`${removing?.user.name} will no longer be able to see or manage the links in this workspace.`}
+        confirmLabel="Remove"
+        pendingLabel="Removing..."
+        variant="delete"
+        isPending={removeMember.isPending}
+        error={
+          removeMember.isError
+            ? linkErrorMessage(
+                removeMember.error,
+                "This member could not be removed. Please try again.",
+              )
+            : null
+        }
+        onConfirm={() =>
+          removing &&
+          removeMember.mutate(removing.userId, {
+            onSuccess: () => {
+              setRemoving(null);
+              notify("Member removed.");
+            },
+          })
+        }
+        onClose={() => setRemoving(null)}
+      />
+
+      <ConfirmDialog
         open={!!ownershipTarget}
-        onOpenChange={(next) => !next && setOwnershipTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Transfer workspace ownership?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {ownershipTarget?.user.name} will become the only owner. This
-              transfer changes {currentOwner?.user.name ?? "the current owner"}
-              's role to Editor, and gives only the new owner workspace and
-              member management access.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {updateMember.isError && (
-            <p role="alert" className="text-sm text-semantic-danger">
-              Ownership could not be transferred. Try again.
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={updateMember.isPending}
-              onClick={(event) => {
-                event.preventDefault();
-                if (!ownershipTarget) return;
-                updateMember.mutate(
-                  { userId: ownershipTarget.userId, role: "OWNER" },
-                  { onSuccess: () => setOwnershipTarget(null) },
-                );
-              }}
-            >
-              {updateMember.isPending
-                ? "Transferring..."
-                : "Transfer ownership"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Transfer workspace ownership?"
+        description={`${ownershipTarget?.user.name} will become the only owner. This transfer changes ${currentOwner?.user.name ?? "the current owner"}'s role to Editor, and gives only the new owner workspace and member management access.`}
+        confirmLabel="Transfer ownership"
+        pendingLabel="Transferring..."
+        isPending={updateMember.isPending}
+        error={
+          updateMember.isError
+            ? linkErrorMessage(
+                updateMember.error,
+                "Ownership could not be transferred. Please try again.",
+              )
+            : null
+        }
+        onConfirm={() =>
+          ownershipTarget &&
+          updateMember.mutate(
+            { userId: ownershipTarget.userId, role: "OWNER" },
+            {
+              onSuccess: () => {
+                setOwnershipTarget(null);
+                notify("Ownership transferred.");
+              },
+            },
+          )
+        }
+        onClose={() => {
+          updateMember.reset();
+          setOwnershipTarget(null);
+        }}
+      />
     </section>
   );
 }
