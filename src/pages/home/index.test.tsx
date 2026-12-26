@@ -8,6 +8,7 @@ import {
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NotificationProvider } from "@/components/notification";
 import HomePage from ".";
 
 const auth = vi.hoisted(() => ({
@@ -15,11 +16,14 @@ const auth = vi.hoisted(() => ({
   useSession: vi.fn(),
 }));
 
-vi.mock("@/utils/auth-client", () => ({ authClient: auth }));
+const queries = vi.hoisted(() => ({ useGetMe: vi.fn() }));
 
-const renderPage = () =>
+vi.mock("@/utils/auth-client", () => ({ authClient: auth }));
+vi.mock("@/api/auth/queries", () => ({ useGetMe: queries.useGetMe }));
+
+const renderPage = (path = "/") =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <HomePage />
     </MemoryRouter>,
   );
@@ -30,6 +34,7 @@ describe("HomePage authentication action", () => {
   beforeEach(() => {
     auth.signOut.mockReset();
     auth.useSession.mockReset();
+    queries.useGetMe.mockReturnValue({ data: undefined, isLoading: false });
   });
 
   it("renders the workspace preview and links to login when unauthenticated", () => {
@@ -50,7 +55,7 @@ describe("HomePage authentication action", () => {
       "/login",
     );
     expect(screen.getByText("URL Shortener")).toBeInTheDocument();
-    expect(screen.getByText("Email Blaster")).toBeInTheDocument();
+    expect(screen.queryByText("Email Blaster")).not.toBeInTheDocument();
     expect(screen.getByText("Event Operations")).toBeInTheDocument();
     expect(screen.getByText("Member & Role Access")).toBeInTheDocument();
     expect(screen.getByText("HIMTI Internal Tools")).toBeInTheDocument();
@@ -78,6 +83,43 @@ describe("HomePage authentication action", () => {
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
 
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    [["manage_urls"], /cannot open that page/i],
+    [[], /any internal tools/i],
+  ])("explains a refused page for permissions %j", (permissions, message) => {
+    auth.useSession.mockReturnValue({
+      data: { user: { id: "user-1" } },
+      isPending: false,
+    });
+    queries.useGetMe.mockReturnValue({
+      data: { permissions, roles: [] },
+      isLoading: false,
+    });
+
+    renderPage("/?warning=no-permissions");
+
+    expect(screen.getByRole("status")).toHaveTextContent(message);
+  });
+
+  it("shows why signing out failed", async () => {
+    auth.useSession.mockReturnValue({
+      data: { user: { id: "user-1" } },
+      isPending: false,
+    });
+    auth.signOut.mockResolvedValue({ error: { message: "Session is locked" } });
+
+    render(
+      <NotificationProvider>
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      </NotificationProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Session is locked");
   });
 
   it("does not show an auth action while checking the session", () => {

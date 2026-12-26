@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as UtilsModule from "@/components/Utils";
@@ -6,6 +6,7 @@ import type * as UtilsModule from "@/components/Utils";
 import UsersPage from "./index";
 
 const fixtures = vi.hoisted(() => ({
+  searches: [] as Array<string | undefined>,
   users: [] as Array<{
     id: string;
     name: string;
@@ -47,7 +48,7 @@ vi.mock("@/api/rbac/queries", () => ({
       binusRegions: [{ id: "kemanggisan", name: "Kemanggisan", shortName: "KMG" }],
     },
   }),
-  useGetUsers: () => ({
+  useGetUsers: (params: { search?: string }) => (fixtures.searches.push(params.search), {
     data: {
       data: fixtures.users,
       meta: { page: 1, limit: 20, totalRecords: fixtures.users.length, totalPages: 1 },
@@ -113,6 +114,7 @@ const renderPage = () => render(
 describe("UsersPage", () => {
   beforeEach(() => {
     fixtures.users = [user];
+    fixtures.searches = [];
   });
 
   afterEach(cleanup);
@@ -139,6 +141,26 @@ describe("UsersPage", () => {
     expect(screen.getByRole("button", { name: "Export CSV" })).toHaveClass("bg-primary");
     expect(screen.getByPlaceholderText("Search by name, email, NIM, or phone"))
       .toHaveClass("placeholder:text-muted-foreground/55");
+  });
+
+  it("searches once typing stops and keeps the table visible", () => {
+    vi.useFakeTimers();
+    try {
+      renderPage();
+      const input = screen.getByRole("searchbox", { name: "Search" });
+      fireEvent.change(input, { target: { value: "a" } });
+      fireEvent.change(input, { target: { value: "ayu" } });
+
+      expect(input).toHaveValue("ayu");
+      expect(fixtures.searches.every((value) => value === undefined)).toBe(true);
+      expect(screen.getByRole("table")).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(400));
+      expect(fixtures.searches).toContain("ayu");
+      expect(fixtures.searches).not.toContain("a");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps secondary filters behind progressive disclosure", () => {

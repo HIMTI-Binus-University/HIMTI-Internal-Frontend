@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronRight,
   Download,
@@ -16,10 +16,12 @@ import {
 import {
   Container,
   EmptyState,
+  ErrorState,
   PageLayout,
   PaginationFooter,
 } from "@/components/Utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { backendMessage, useNotification } from "@/components/notification";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,7 @@ import type {
 } from "@/types/rbac";
 
 const PAGE_SIZE = 20;
+const SEARCH_DELAY = 350;
 const ALL = "all";
 const advancedFilterKeys = [
   "memberType",
@@ -57,7 +60,9 @@ const advancedFilterKeys = [
 const UsersPage = () => {
   const [params, setParams] = useSearchParams();
   const [exporting, setExporting] = useState(false);
-  const [message, setMessage] = useState("");
+  const notify = useNotification();
+  const appliedSearch = params.get("search") ?? "";
+  const [search, setSearch] = useState(appliedSearch);
 
   const filters: RbacUserListParams = {
     page: Number(params.get("page")) || 1,
@@ -73,7 +78,8 @@ const UsersPage = () => {
     completed: booleanParam(params.get("completed")),
   };
 
-  const { data, isLoading, isError, refetch } = useGetUsers(filters);
+  const { data, error, isLoading, isError, isFetching, isPlaceholderData, refetch } =
+    useGetUsers(filters, true, { keepPrevious: true });
   const { data: options } = useGetRegistrationOptions();
   const users = data?.data ?? [];
   const meta = data?.meta;
@@ -82,6 +88,23 @@ const UsersPage = () => {
   ).length;
   const hasFilters =
     !!params.get("search") || !!params.get("status") || activeAdvancedFilters > 0;
+
+  // Follow the address, for example after Back or Clear filters.
+  useEffect(() => setSearch(appliedSearch), [appliedSearch]);
+
+  useEffect(() => {
+    if (search === appliedSearch) return;
+    const timer = window.setTimeout(() => {
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        if (search) next.set("search", search);
+        else next.delete("search");
+        next.delete("page");
+        return next;
+      });
+    }, SEARCH_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [appliedSearch, search, setParams]);
 
   const updateFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -95,12 +118,12 @@ const UsersPage = () => {
     const next = new URLSearchParams();
     const sort = params.get("sort");
     if (sort) next.set("sort", sort);
+    setSearch("");
     setParams(next);
   };
 
   const handleExport = async () => {
     setExporting(true);
-    setMessage("");
     try {
       const exportFilters = { ...filters };
       delete exportFilters.page;
@@ -116,9 +139,12 @@ const UsersPage = () => {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setMessage("Filtered users exported.");
-    } catch {
-      setMessage("Could not export users.");
+      notify("Filtered users exported.");
+    } catch (exportError) {
+      notify(
+        backendMessage(exportError, "Users could not be exported. Try again."),
+        "error",
+      );
     } finally {
       setExporting(false);
     }
@@ -141,12 +167,6 @@ const UsersPage = () => {
         </Button>
       }
     >
-      {message && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {message}
-        </p>
-      )}
-
        <Container padding="none" className="overflow-hidden">
          <div className="border-b border-border px-4 pt-4">
            <h2 className="text-lg font-semibold leading-7 tracking-tight text-foreground">
@@ -172,8 +192,8 @@ const UsersPage = () => {
                   className="pl-10 placeholder:text-muted-foreground/55"
                   type="search"
                   placeholder="Search by name, email, NIM, or phone"
-                  value={params.get("search") ?? ""}
-                  onChange={(event) => updateFilter("search", event.target.value)}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
             </div>
@@ -196,6 +216,7 @@ const UsersPage = () => {
               <FilterSelect
                 id="user-status"
                 label="Status"
+                allLabel="All statuses"
                 className="sm:w-44"
                 value={params.get("status") ?? ALL}
                 onChange={(value) => updateFilter("status", value)}
@@ -227,6 +248,7 @@ const UsersPage = () => {
                   <FilterSelect
                     id="member-type"
                     label="Member type"
+                    allLabel="All member types"
                     value={params.get("memberType") ?? ALL}
                     onChange={(value) => updateFilter("memberType", value)}
                     options={enumOptions(["STUDENT", "LECTURER", "OTHER"])}
@@ -234,6 +256,7 @@ const UsersPage = () => {
                   <FilterSelect
                     id="institution-type"
                     label="Institution"
+                    allLabel="All institutions"
                     value={params.get("institutionType") ?? ALL}
                     onChange={(value) => updateFilter("institutionType", value)}
                     options={enumOptions(["BINUS", "NON_BINUS"])}
@@ -241,6 +264,7 @@ const UsersPage = () => {
                   <FilterSelect
                     id="binus-region"
                     label="BINUS region"
+                    allLabel="All BINUS regions"
                     value={params.get("regionId") ?? ALL}
                     onChange={(value) => updateFilter("regionId", value)}
                     options={
@@ -253,6 +277,7 @@ const UsersPage = () => {
                   <FilterSelect
                     id="outlook-verification"
                     label="Outlook verification"
+                    allLabel="Verified and unverified"
                     value={params.get("verification") ?? ALL}
                     onChange={(value) => updateFilter("verification", value)}
                     options={[
@@ -263,6 +288,7 @@ const UsersPage = () => {
                   <FilterSelect
                     id="registration-status"
                     label="Registration"
+                    allLabel="Completed and incomplete"
                     value={params.get("completed") ?? ALL}
                     onChange={(value) => updateFilter("completed", value)}
                     options={[
@@ -282,10 +308,14 @@ const UsersPage = () => {
 
           <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
             <div className="flex items-center gap-3">
-              <p className="text-sm font-semibold text-foreground">
+              <p role="status" className="text-sm font-semibold text-foreground">
                 {isLoading
                   ? "Loading users..."
-                  : `${totalRecords} ${hasFilters ? "matching " : ""}users`}
+                  : isPlaceholderData
+                  ? "Updating users..."
+                  : isError
+                  ? "Users not loaded"
+                  : `${totalRecords} ${hasFilters ? "matching " : ""}${totalRecords === 1 ? "user" : "users"}`}
               </p>
               {hasFilters && (
                 <Button variant="ghost" size="sm" onClick={clearFilters}>
@@ -297,20 +327,23 @@ const UsersPage = () => {
         </div>
 
         {!isLoading && !isError && users.length > 0 && (
-          <div className="overflow-x-auto">
+          <div
+            className={`overflow-x-auto transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}
+            aria-busy={isPlaceholderData}
+          >
             <table className="w-full table-fixed text-left text-sm md:table-auto">
               <caption className="sr-only">
                 Users matching the current search and filters
               </caption>
               <thead className="border-b border-border bg-muted/45 text-xs font-semibold text-muted-foreground">
                 <tr>
-                  <th scope="col" className="w-[42%] px-4 py-3 md:w-auto">
+                  <th scope="col" className="px-4 py-3 md:w-auto">
                     User
                   </th>
                   <th scope="col" className="hidden px-4 py-3 md:table-cell">
                     Membership
                   </th>
-                  <th scope="col" className="w-[40%] px-3 py-3 md:w-auto">
+                  <th scope="col" className="w-[9.25rem] px-2 py-3 md:w-auto md:px-3">
                     Account state
                   </th>
                   <th scope="col" className="hidden px-4 py-3 md:table-cell">
@@ -338,14 +371,12 @@ const UsersPage = () => {
             <p className="p-6 text-sm text-muted-foreground">Loading users...</p>
           )}
           {isError && (
-            <div className="flex flex-col items-center gap-3 p-8 text-center">
-              <p className="text-sm text-semantic-danger">
-                Users could not be loaded.
-              </p>
-              <Button size="sm" variant="outline" onClick={() => refetch()}>
-                Try again
-              </Button>
-            </div>
+            <ErrorState
+              title="Users could not be loaded."
+              description={backendMessage(error, "Check your connection.")}
+              onRetry={() => void refetch()}
+              isRetrying={isFetching}
+            />
           )}
           {!isLoading && !isError && !users.length && (
             <div className="p-4">
@@ -382,9 +413,9 @@ const UserRow = ({ user }: { user: RbacUserListItem }) => {
 
   return (
     <tr className="group transition-colors hover:bg-muted/35 focus-within:bg-muted/35">
-      <th scope="row" className="px-4 py-3 font-normal">
+      <th scope="row" className="py-3 pl-4 pr-1 font-normal md:pr-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="h-9 w-9 border border-semantic-info-border">
+          <Avatar className="h-9 w-9 border border-semantic-info-border max-sm:hidden">
             {user.image && <AvatarImage src={user.image} alt="" />}
             <AvatarFallback className="bg-semantic-info-background text-xs font-semibold text-semantic-info">
               {initials(user.name)}
@@ -392,12 +423,15 @@ const UserRow = ({ user }: { user: RbacUserListItem }) => {
           </Avatar>
           <div className="min-w-0">
             <Link
-              className="block truncate font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="block font-semibold max-md:[overflow-wrap:anywhere] md:truncate text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               to={`/rbac/users/${user.id}`}
             >
               {user.name}
             </Link>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+            <p className="text-xs text-muted-foreground max-md:[overflow-wrap:anywhere] md:truncate">
+              {user.email.split("@")[0]}@<wbr />
+              {user.email.split("@")[1]}
+            </p>
           </div>
         </div>
       </th>
@@ -409,7 +443,7 @@ const UserRow = ({ user }: { user: RbacUserListItem }) => {
           {membershipContext(user)}
         </p>
       </td>
-      <td className="px-3 py-3">
+      <td className="px-2 py-3 md:px-3">
         <div className="flex flex-col items-start gap-1.5">
           <Badge variant={user.registrationCompletedAt ? "success" : "warning"}>
             {user.registrationCompletedAt ? "Registered" : "Incomplete"}
@@ -443,7 +477,7 @@ const UserRow = ({ user }: { user: RbacUserListItem }) => {
           asChild
           size="sm"
           variant="secondary"
-          className="px-2 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100 sm:px-3"
+          className="px-2 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100 sm:px-3 [@media(hover:none)]:opacity-100"
         >
           <Link to={`/rbac/users/${user.id}`} aria-label={`View details for ${user.name}`}>
             <span className="max-sm:sr-only">Details</span>
@@ -458,6 +492,7 @@ const UserRow = ({ user }: { user: RbacUserListItem }) => {
 const FilterSelect = ({
   id,
   label,
+  allLabel = "All",
   value,
   options,
   onChange,
@@ -466,6 +501,7 @@ const FilterSelect = ({
 }: {
   id: string;
   label: string;
+  allLabel?: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
@@ -478,7 +514,7 @@ const FilterSelect = ({
     </Label>
     <Select
       items={[
-        ...(includeAll ? [{ value: ALL, label: `All ${label.toLowerCase()}` }] : []),
+        ...(includeAll ? [{ value: ALL, label: allLabel }] : []),
         ...options,
       ]}
       value={value}
@@ -488,7 +524,7 @@ const FilterSelect = ({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {includeAll && <SelectItem value={ALL}>All {label.toLowerCase()}</SelectItem>}
+        {includeAll && <SelectItem value={ALL}>{allLabel}</SelectItem>}
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}

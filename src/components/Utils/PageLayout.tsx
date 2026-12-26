@@ -50,7 +50,10 @@ const PageLayout = ({
   const navigate = useNavigate();
   const breadcrumbs =
     customBreadcrumbs ?? getBreadcrumbs(location.pathname, title);
-  const parentPath = getBreadcrumbParentPath(location.pathname) ?? backTo;
+  const parentPath =
+    getBreadcrumbParentPath(location.pathname) ??
+    backTo ??
+    getSectionPath(location.pathname);
 
   const layoutRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -138,7 +141,7 @@ const PageLayout = ({
           ref={headerRef}
           className="relative mb-6 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/70 px-3 py-2 text-card-foreground sm:px-4"
         >
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
             <button
               type="button"
               aria-label="Go back"
@@ -172,27 +175,31 @@ const PageLayout = ({
 
             <div className="min-w-0">
               <nav aria-label="Breadcrumb">
-                <ol className="flex min-w-0 items-center gap-1 text-sm leading-5">
+                <ol className="flex min-w-0 items-center gap-1 text-sm leading-5 max-sm:flex-col max-sm:items-start max-sm:gap-0">
                   {breadcrumbs.map((crumb, index) => {
                     const isCurrent = index === breadcrumbs.length - 1;
+                    // Phones stack the last two levels, so neither is squeezed.
+                    const isPhoneHidden = index < breadcrumbs.length - 2;
 
                     return (
                       <li
                         key={`${crumb}-${index}`}
-                        className="flex min-w-0 items-center gap-1"
+                        className={`flex min-w-0 max-w-full items-center gap-1 ${
+                          isPhoneHidden ? "max-sm:hidden" : ""
+                        }`}
                       >
                         {index > 0 && (
                           <ChevronRight
                             aria-hidden="true"
-                            className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75]"
+                            className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75] max-sm:hidden"
                           />
                         )}
                         {isCurrent ? (
-                          <h1 className="min-w-0 truncate text-sm font-semibold text-foreground">
+                          <h1 className="min-w-0 text-sm font-semibold text-foreground max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate">
                             {crumb}
                           </h1>
                         ) : (
-                          <span className="min-w-0 truncate text-muted-foreground">
+                          <span className="min-w-0 truncate text-muted-foreground max-sm:text-xs">
                             {crumb}
                           </span>
                         )}
@@ -220,14 +227,22 @@ const PageLayout = ({
   );
 };
 
-const getBreadcrumbs = (pathname: string, title: string) => {
-  const matchedRoute = publicRoutes
+const findSection = (pathname: string) =>
+  publicRoutes
     .filter((route) => route.group)
     .sort((a, b) => b.path.length - a.path.length)
     .find(
       (route) =>
         pathname === route.path || pathname.startsWith(`${route.path}/`),
     );
+
+const getSectionPath = (pathname: string) => {
+  const section = findSection(pathname);
+  return section && pathname !== section.path ? section.path : undefined;
+};
+
+const getBreadcrumbs = (pathname: string, title: string) => {
+  const matchedRoute = findSection(pathname);
 
   if (!matchedRoute) return [title];
 

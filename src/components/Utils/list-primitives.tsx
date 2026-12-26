@@ -67,6 +67,38 @@ const EmptyState = ({ icon: Icon, title, description }: EmptyStateProps) => (
   </div>
 );
 
+type ErrorStateProps = {
+  title: string;
+  description?: string;
+  onRetry: () => void;
+  isRetrying?: boolean;
+};
+
+const ErrorState = ({
+  title,
+  description,
+  onRetry,
+  isRetrying = false,
+}: ErrorStateProps) => (
+  <div role="alert" className="flex flex-col items-center gap-3 px-5 py-8 text-center">
+    <div>
+      <p className="text-sm font-semibold text-semantic-danger">{title}</p>
+      {description && (
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      )}
+    </div>
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={isRetrying}
+      onClick={onRetry}
+    >
+      {isRetrying ? "Trying again..." : "Try again"}
+    </Button>
+  </div>
+);
+
 type PaginationFooterProps = {
   label: string;
   page: number;
@@ -149,4 +181,4 @@ const PaginationFooter = ({
   );
 };
 
-export { EmptyState, PaginationFooter, SearchField };
+export { EmptyState, ErrorState, PaginationFooter, SearchField };

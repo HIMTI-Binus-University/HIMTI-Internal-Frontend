@@ -4,13 +4,14 @@ import { publicRoutes, linkRoutes } from "./config/routes";
 import { ProtectedRoute } from "@/components/Utils/ProtectedRoute";
 import { routeMode } from "@/config/runtime";
 import { NotificationProvider } from "@/components/notification";
+import { NotFoundPage, RouteErrorPage } from "@/pages/not-found";
 import { AppOpening } from "@/components/app-motion";
 
 const isLinkSubdomain = routeMode.isLinkHost(window.location.hostname);
 const activeRoutes = isLinkSubdomain ? linkRoutes : publicRoutes;
 
-const router = createBrowserRouter(
-  activeRoutes.map((route) => {
+const router = createBrowserRouter([
+  ...activeRoutes.map((route) => {
     const Component = route.component;
     const element = route.isProtected ? (
       <ProtectedRoute
@@ -26,6 +27,7 @@ const router = createBrowserRouter(
     return {
       path: route.path,
       element,
+      errorElement: <RouteErrorPage />,
       children: route.children?.map((childRoute) => {
         const ChildComponent = childRoute.component;
         return {
@@ -41,7 +43,8 @@ const router = createBrowserRouter(
       }),
     };
   }),
-);
+  { path: "*", element: <NotFoundPage /> },
+]);
 
 function App() {
   const path = useSyncExternalStore(

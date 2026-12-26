@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { ArrowRight, LogOut, ShieldAlert } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useNotification } from "@/components/notification";
 import { Button } from "@/components/ui/button";
 import { runtimeConfig } from "@/config/runtime";
-import { authClient } from "@/utils/auth-client";
+import { signOut } from "@/utils/sign-out";
 
 export default function CompleteRegistrationPage() {
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const notify = useNotification();
   const registrationUrl = new URL("/register", runtimeConfig.registrationAppUrl);
   registrationUrl.searchParams.set("returnTo", `${window.location.origin}/login`);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
-    try {
-      await authClient.signOut();
-      window.location.assign("/");
-    } finally {
+    const error = await signOut();
+    if (error) {
+      notify(error, "error");
       setIsSigningOut(false);
+    } else {
+      window.location.assign("/");
     }
   };
 

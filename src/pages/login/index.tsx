@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import apiClient from "@/config/api-client";
 import { useGetMe } from "@/api/auth/queries";
+import { backendMessage } from "@/components/notification";
 import { Button } from "@/components/ui/button";
 import { gsap, useGSAP } from "@/lib/motion";
 import { getFirstAccessibleInternalRoute } from "@/config/routes";
@@ -36,8 +37,14 @@ function GoogleMark() {
 export const LoginPage = () => {
   const pageRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
-  const { data: session } = authClient.useSession();
-  const { data: meData, isLoading: isMeLoading } = useGetMe(!!session);
+  const { data: session, error: sessionError } = authClient.useSession();
+  const {
+    data: meData,
+    error: meError,
+    isLoading: isMeLoading,
+    isFetching: isMeFetching,
+    refetch: refetchMe,
+  } = useGetMe(!!session);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [devLoginEnabled, setDevLoginEnabled] = useState(false);
@@ -137,6 +144,19 @@ export const LoginPage = () => {
     }
   };
 
+  const accountFailed = !!session && !meData && !isMeLoading;
+  const isOpening = !!session && isMeLoading;
+  const notice =
+    errorMessage ||
+    (accountFailed
+      ? `You are signed in, but your account could not be loaded. ${backendMessage(
+          meError,
+          "Check your connection and try again.",
+        )}`
+      : !session && sessionError
+        ? "We could not reach the sign-in service. Check your connection and try again."
+        : "");
+
   return (
     <main
       ref={pageRef}
@@ -216,24 +236,36 @@ export const LoginPage = () => {
               Use your authorized HIMTI Google account to continue.
             </p>
 
-            {errorMessage && (
-              <div className="mt-6 flex gap-3 rounded-xl border border-semantic-danger-border bg-semantic-danger-background px-4 py-3 text-sm text-semantic-danger">
+            {notice && (
+              <div role="alert" className="mt-6 flex gap-3 rounded-xl border border-semantic-danger-border bg-semantic-danger-background px-4 py-3 text-sm text-semantic-danger">
                 <AlertCircle
                   aria-hidden="true"
                   className="mt-0.5 h-4 w-4 shrink-0"
                 />
-                <p>{errorMessage}</p>
+                <p>{notice}</p>
               </div>
             )}
 
+            {accountFailed && (
+              <Button
+                type="button"
+                className="mt-8 h-12 w-full"
+                onClick={() => void refetchMe()}
+                disabled={isMeFetching}
+              >
+                {isMeFetching ? "Trying again..." : "Try again"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
-              className="mt-8 h-12 w-full gap-3 border-brand-primary-1/20 bg-white text-foreground hover:bg-brand-primary-1/5"
+              className={`${accountFailed ? "mt-3" : "mt-8"} h-12 w-full gap-3 border-brand-primary-1/20 bg-white text-foreground hover:bg-brand-primary-1/5`}
               onClick={handleGoogleLogin}
-              disabled={isLoading}
+              disabled={isLoading || isOpening}
             >
-              {isLoading ? (
+              {isOpening ? (
+                "Opening your workspace..."
+              ) : isLoading ? (
                 "Opening Google..."
               ) : (
                 <>
@@ -247,7 +279,7 @@ export const LoginPage = () => {
                 type="button"
                 className="mt-3 h-12 w-full"
                 onClick={() => void handleDevLogin()}
-                disabled={isLoading}
+                disabled={isLoading || isOpening}
               >
                 {isLoading ? "Signing in..." : "Development System login"}
               </Button>

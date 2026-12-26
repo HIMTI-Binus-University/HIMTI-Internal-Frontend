@@ -104,6 +104,14 @@ describe("PageLayout", () => {
     );
   });
 
+  it("goes back to the section from a deeper page without its own parent", () => {
+    renderLayout("/education/summaries/new", "Create summary");
+
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+
+    expect(navigateMock).toHaveBeenCalledWith("/education");
+  });
+
   it("disables back navigation when the breadcrumb has no routable parent", () => {
     renderLayout("/events");
 
