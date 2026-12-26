@@ -445,9 +445,9 @@ export default function ResponsiEditor({
       <div
         role="group"
         aria-label="Formatting"
-        className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border bg-muted/40 px-2 py-1.5"
+        className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border bg-[color-mix(in_srgb,hsl(var(--muted))_40%,hsl(var(--card)))] px-2 py-1.5 max-lg:sticky max-lg:top-0 max-lg:z-10 max-sm:flex-nowrap max-sm:overflow-x-auto"
       >
-        <div className="flex items-center border-r border-border pr-1 max-sm:contents">
+        <div className="flex items-center border-r border-border pr-1">
           <IconButton
             label="Undo"
             className="size-11 lg:size-9"
@@ -465,7 +465,7 @@ export default function ResponsiEditor({
             <Redo2 aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="flex items-center border-r border-border px-1 max-sm:contents">
+        <div className="flex items-center border-r border-border px-1">
           {formatMenu(
             "Text style",
             active?.heading2 ? Heading2 : active?.heading3 ? Heading3 : Heading,
@@ -520,7 +520,7 @@ export default function ResponsiEditor({
             editor.chain().focus().toggleCodeBlock().run(),
           )}
         </div>
-        <div className="flex items-center border-r border-border px-1 max-sm:contents">
+        <div className="flex items-center border-r border-border px-1">
           {toggle("Bold", Bold, active?.bold, () =>
             editor.chain().focus().toggleBold().run(),
           )}
@@ -534,7 +534,7 @@ export default function ResponsiEditor({
             editor.chain().focus().toggleCode().run(),
           )}
         </div>
-        <div className="flex items-center border-r border-border px-1 max-sm:contents">
+        <div className="flex items-center border-r border-border px-1">
           <Button
             type="button"
             variant="ghost"
@@ -555,7 +555,7 @@ export default function ResponsiEditor({
             onChange={(event) => void readImport(event.target.files?.[0])}
           />
         </div>
-        <div className="flex items-center pl-1 max-sm:contents">
+        <div className="flex items-center pl-1">
           {(Object.keys(insertIcons) as InsertKind[]).map((kind) => {
             const Icon = insertIcons[kind];
             return (
@@ -574,7 +574,7 @@ export default function ResponsiEditor({
         {active?.codeBlock && (
           <select
             aria-label="Code language"
-            className="min-h-11 rounded-lg border border-input bg-card px-2 text-sm focus-visible:outline focus-visible:outline-ring"
+            className="min-h-11 shrink-0 rounded-lg border border-input bg-card px-2 text-sm max-sm:order-first focus-visible:outline focus-visible:outline-ring"
             value={active.language ?? ""}
             onChange={(event) =>
               editor
@@ -660,6 +660,7 @@ export default function ResponsiEditor({
               id="responsi-insert-option"
               value={field}
               inputMode={isUrl ? "url" : undefined}
+              placeholder={isUrl ? "https://example.com" : undefined}
               onBlur={() => {
                 if (!isUrl) return;
                 const normalized = normalizeEducationUrl(field);
@@ -725,7 +726,7 @@ export default function ResponsiEditor({
                   editor.commands.focus();
                 }}
               >
-                Cancel insert
+                Cancel
               </Button>
             </div>
           </form>

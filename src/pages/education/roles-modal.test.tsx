@@ -95,7 +95,7 @@ describe("EducationRolesButton & EducationRolesModal", () => {
     ).not.toBeChecked();
 
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Responsi Publisher" }),
+      within(dialog).getByRole("button", { name: "Publishers" }),
     );
     expect(mockGetEducationRoles).toHaveBeenLastCalledWith(
       expect.objectContaining({ role: "Responsi Publisher", page: 1 }),

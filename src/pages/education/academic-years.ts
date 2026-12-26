@@ -1,7 +1,7 @@
 // The first year offered before the list followed the calendar.
 const FIRST_YEAR = 2023;
-/** The academic year starts in September, Jakarta time. */
-const START_MONTH = 9;
+/** The academic year starts in August, Jakarta time. */
+const START_MONTH = 8;
 
 const yearMonth = new Intl.DateTimeFormat("en-US", {
   year: "numeric",

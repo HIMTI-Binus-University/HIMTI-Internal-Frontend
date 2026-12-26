@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
+import { createMemoryRouter, Link, MemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import EducationPage from ".";
@@ -40,8 +40,8 @@ vi.mock("@/api/study-clubs/queries", () => ({
 }));
 
 vi.mock("@/components/Utils/PageLayout", () => ({
-  default: ({ children }: { children: React.ReactNode }) => (
-    <main>{children}</main>
+  default: ({ children, backTo }: { children: React.ReactNode; backTo?: string }) => (
+    <main>{backTo && <Link to={backTo}>Go back</Link>}{children}</main>
   ),
 }));
 
@@ -403,7 +403,7 @@ describe("EducationPage", () => {
     fireEvent.change(screen.getByLabelText("Search summaries"), {
       target: { value: "nothing matches" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset filters" })[0]);
     expect(screen.getByLabelText("Search summaries")).toHaveValue("");
     expect(
       screen.getByRole("combobox", { name: "Filter by summary type" }),
@@ -455,7 +455,7 @@ describe("EducationPage", () => {
     expect(screen.getByLabelText("Current URL")).toHaveTextContent("/education/summaries/dynamic-programming");
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Back to summaries list" }),
+      screen.getByRole("link", { name: "Go back" }),
     );
 
     expect(screen.getByText(/Showing 1-6 of \d+ results/)).toBeInTheDocument();
@@ -628,6 +628,12 @@ describe("EducationPage", () => {
   };
   const summaryUrl = "/education/summaries/dynamic-programming";
 
+  it("offers Create to people who can only edit summaries", () =>
+    withAccess(["edit_education_summary"], async () => {
+      renderPage("/education");
+      expect(screen.getByRole("link", { name: "Create summary" })).toBeInTheDocument();
+    }));
+
   it("limits a Responsi Editor to summaries, with create but no publish", () =>
     withAccess(["edit_responsi"], async () => {
       mockSummaryDetails.mockReturnValue({
@@ -681,19 +687,19 @@ describe("EducationPage", () => {
 
   it("asks before leaving a changed new summary, and not an untouched one", async () => {
     const { unmount } = renderPage("/education/summaries/new");
-    fireEvent.click(screen.getByRole("button", { name: "Back to summaries list" }));
+    fireEvent.click(screen.getByRole("link", { name: "Go back" }));
     expect(await screen.findByLabelText("Search summaries")).toBeInTheDocument();
     unmount();
 
     renderPage("/education/summaries/new");
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "My notes" } });
-    fireEvent.click(screen.getByRole("button", { name: "Back to summaries list" }));
+    fireEvent.click(screen.getByRole("link", { name: "Go back" }));
     let dialog = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(screen.getByLabelText("Title")).toHaveValue("My notes");
 
-    fireEvent.click(screen.getByRole("button", { name: "Back to summaries list" }));
+    fireEvent.click(screen.getByRole("link", { name: "Go back" }));
     dialog = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Leave" }));
     expect(await screen.findByLabelText("Search summaries")).toBeInTheDocument();

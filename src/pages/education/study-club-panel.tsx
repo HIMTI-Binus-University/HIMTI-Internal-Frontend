@@ -253,11 +253,12 @@ export default function StudyClubPanel({
           </DialogTitle>
           <DialogDescription className="leading-6">
             {preview
-              ? "Session details. All times are in WIB (UTC+7)."
+              ? "All times are in WIB (UTC+7)."
               : "Schedule a Study Club or Responsi session. All times are in WIB (UTC+7)."}
           </DialogDescription>
         </DialogHeader>
         {preview && session ? (
+          <>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
             <div>
               <p className="text-sm font-medium text-primary">{session.type}</p>
@@ -331,11 +332,14 @@ export default function StudyClubPanel({
                 </Button>
               )}
             </div>
+          </div>
+          <div className="flex shrink-0 justify-end border-t border-border bg-card px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <Button onClick={onEdit} className="min-h-11">
               <Pencil aria-hidden="true" />
               Edit session
             </Button>
           </div>
+          </>
         ) : (
           <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">

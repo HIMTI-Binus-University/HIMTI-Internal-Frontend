@@ -2,7 +2,6 @@ import "./education-dialog.css";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Clock3,
   Eye,
   FileText,
@@ -26,7 +25,6 @@ import { backendMessage, useNotification } from "@/components/notification";
 import { Container } from "@/components/Utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -67,7 +65,6 @@ type ResponsiWorkspaceProps = {
   initialPreview?: boolean;
   courseOptions: string[];
   periodOptions: string[];
-  onClose: () => void;
   onSaved?: (updated: ResponsiSummary) => void;
 };
 
@@ -100,7 +97,6 @@ const ResponsiWorkspace = ({
   initialPreview = false,
   courseOptions,
   periodOptions,
-  onClose,
   onSaved,
 }: ResponsiWorkspaceProps) => {
   const notify = useNotification();
@@ -293,19 +289,11 @@ const ResponsiWorkspace = ({
         unsaved={hasUnsavedChanges || Boolean(liveProvider && liveUnsynced)}
         allowLeave={allowLeave}
       />
-      <Container className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+      <Container className="flex min-h-0 flex-1 flex-col p-0 lg:overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <IconButton
-            label="Back to summaries list"
-            size="sm"
-            onClick={onClose}
-          >
-            <ArrowLeft />
-          </IconButton>
-
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-semibold text-foreground">
+              <h2 className="line-clamp-2 break-words text-base font-semibold text-foreground lg:line-clamp-1">
                 {title || "Untitled summary"}
               </h2>
               <ResponsiStatusBadge status={status} />
@@ -315,15 +303,17 @@ const ResponsiWorkspace = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 max-lg:w-full">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setHistoryOpen(true)}
-            >
-              <History />
-              History
-            </Button>
+          <div className="flex flex-wrap items-center gap-2 max-lg:w-full max-sm:grid max-sm:grid-cols-2 max-sm:[&>button:last-child:nth-child(odd)]:col-span-2 max-sm:[&>button]:h-11">
+            {!isDraftId && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setHistoryOpen(true)}
+              >
+                <History />
+                History
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -342,11 +332,11 @@ const ResponsiWorkspace = ({
                   <Button size="sm" disabled={isPending}>Return to draft</Button>
                 </ConfirmAction>
               )
-            ) : canSave && (
+            ) : canSave && !readOnly && (
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={isPending || !course || readOnly}
+                disabled={isPending || !course}
                 onClick={saveDraft}
               >
                 <Save />
@@ -362,10 +352,10 @@ const ResponsiWorkspace = ({
           </div>
         </div>
 
-        <div className="grid min-h-0 grid-cols-1 flex-1 gap-4 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:overflow-hidden">
+        <div className="grid min-h-0 grid-cols-1 flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:overflow-hidden">
           <section
             aria-labelledby="responsi-editor-heading"
-            className="flex min-h-[440px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card lg:min-h-0"
+            className="flex min-h-[440px] min-w-0 flex-col rounded-xl border border-border bg-card lg:min-h-0 lg:overflow-hidden"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div className="flex items-center gap-2">
@@ -381,6 +371,11 @@ const ResponsiWorkspace = ({
                 </h3>
                 <Badge variant="neutral">Markdown</Badge>
               </div>
+              {shouldCollaborate && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {liveStatus}
+                </p>
+              )}
             </div>
             {published && (
               <p role="status" className="flex items-start gap-2 border-b border-border bg-semantic-info-background px-4 py-3 text-sm leading-5">
@@ -398,11 +393,6 @@ const ResponsiWorkspace = ({
               <p role="status" className="flex items-start gap-2 border-b border-border bg-semantic-info-background px-4 py-3 text-sm leading-5">
                 <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                 This summary is archived. Only publishers can change it.
-              </p>
-            )}
-            {shouldCollaborate && (
-              <p role="status" className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
-                {liveStatus}
               </p>
             )}
             {(!shouldCollaborate || liveProvider) && (
@@ -610,7 +600,7 @@ const ResponsiWorkspace = ({
               ) : (
                 <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Clock3 aria-hidden="true" className="size-3.5" />
-                  No review action for this status.
+                  Nothing to do at this stage.
                 </p>
               )}
               {status === "UNDER_REVIEW" && access.canReturnToDraft && (
@@ -640,7 +630,11 @@ const ResponsiWorkspace = ({
               access.canArchive && (
                 <ConfirmAction
                   label="Archive summary"
-                  description="This removes the summary from the published list."
+                  description={
+                    published
+                      ? "This removes the summary from the published list."
+                      : "This takes the summary out of drafting and review."
+                  }
                   onConfirm={() => changeStatus("ARCHIVED")}
                 >
                   <Button className="mt-2 w-full" variant="outline" size="sm" disabled={isPending}>
@@ -688,9 +682,9 @@ const ResponsiWorkspace = ({
                       <span className="text-sm font-semibold">
                         {item.version}
                       </span>
-                      <span className="text-sm">
-                        {item.summary || "Published snapshot"}
-                      </span>
+                      {item.summary && (
+                        <span className="min-w-0 break-words text-sm">{item.summary}</span>
+                      )}
                       <ResponsiStatusBadge status="PUBLISHED" />
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -705,11 +699,13 @@ const ResponsiWorkspace = ({
                     )}
                     {Boolean(item.editorNames?.length) && (
                       <p className="mt-1 break-words text-xs text-muted-foreground">
-                        Editors {item.editorNames?.join(", ")}
+                        Edited by {item.editorNames?.join(", ")}
                       </p>
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {new Date(item.createdAt).toLocaleString("en-GB", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
                         timeZone: "Asia/Jakarta",
                       })}{" "}
                       WIB
@@ -767,7 +763,7 @@ const ResponsiWorkspace = ({
             </DialogDescription>
           </DialogHeader>
 
-          <article className="education-body min-w-0 break-words">
+          <article className="education-body min-w-0 overflow-x-hidden break-words">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-xl font-semibold leading-7 text-foreground">
@@ -794,7 +790,10 @@ const ResponsiWorkspace = ({
             </dl>
 
             <Suspense fallback={<p role="status" className="p-4">Loading preview...</p>}>
-              <ResponsiEditor value={content} readOnly />
+              {/* The document has its own padding; line it up with the heading. */}
+              <div className="-mx-4 sm:-mx-6">
+                <ResponsiEditor value={content} readOnly />
+              </div>
             </Suspense>
           </article>
         </DialogContent>

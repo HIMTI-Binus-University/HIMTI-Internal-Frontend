@@ -57,11 +57,13 @@ export function EducationAnnouncementButton() {
 
     if (active && !trimmedText) {
       setFormError("Enter announcement text before activating the banner.");
+      document.getElementById("announcement-text")?.focus();
       return;
     }
 
     if (trimmedLink && !isValidHttpsUrl(trimmedLink)) {
       setFormError("Announcement link must be a valid HTTPS URL.");
+      document.getElementById("announcement-link")?.focus();
       return;
     }
 
@@ -166,9 +168,10 @@ export function EducationAnnouncementButton() {
                   <Input
                     id="announcement-text"
                     value={text}
+                    aria-describedby={formError ? "announcement-error" : undefined}
                     maxLength={255}
                     onChange={(event) => setText(event.target.value)}
-                    placeholder="e.g. Mid Exam Responsi registration is now open!"
+                    placeholder="e.g. Responsi registration is open!"
                   />
                 </div>
 
@@ -179,6 +182,7 @@ export function EducationAnnouncementButton() {
                     type="url"
                     inputMode="url"
                     value={link}
+                    aria-describedby={formError ? "announcement-error" : undefined}
                     maxLength={2048}
                     onChange={(event) => setLink(event.target.value)}
                     placeholder="https://example.com/register"
@@ -189,7 +193,7 @@ export function EducationAnnouncementButton() {
                 </div>
 
                 {formError && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p id="announcement-error" role="alert" className="text-sm text-destructive">
                     {formError}
                   </p>
                 )}

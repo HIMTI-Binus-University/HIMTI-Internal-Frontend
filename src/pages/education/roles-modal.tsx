@@ -26,9 +26,9 @@ const ROLE_NAMES: EducationRoleName[] = [
 ];
 
 const ROLE_FILTERS: { value: "all" | EducationRoleName; label: string }[] = [
-  { value: "all", label: "All Roles" },
-  { value: "Responsi Editor", label: "Responsi Editor" },
-  { value: "Responsi Publisher", label: "Responsi Publisher" },
+  { value: "all", label: "All" },
+  { value: "Responsi Editor", label: "Editors" },
+  { value: "Responsi Publisher", label: "Publishers" },
 ];
 
 const PAGE_LIMIT = 10;
@@ -218,8 +218,8 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
         <DialogHeader className="education-heading">
           <DialogTitle>Responsi Roles</DialogTitle>
           <DialogDescription>
-            Assign or revoke Responsi Editor and Responsi Publisher roles. Both
-            roles can be stacked on the same user and toggled independently.
+            Editors write summaries. Publishers review and publish them. One
+            person can hold both roles.
           </DialogDescription>
         </DialogHeader>
 
@@ -269,7 +269,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
             {!pickerWaiting && pickerResults.length > 0 && (
               <ul
                 aria-label="User search results"
-                className="max-h-56 divide-y rounded-lg border border-border bg-muted/20 overflow-y-auto"
+                className="max-h-[45dvh] sm:max-h-56 divide-y rounded-lg border border-border bg-muted/20 overflow-y-auto"
               >
                 {pickerResults.map((person) => {
                   const activeRoles = getUserRoles(person.id);
@@ -279,7 +279,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                       className="flex flex-col gap-2 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">
+                        <p className="break-words font-medium text-foreground">
                           {person.name}
                         </p>
                         {person.email && (
@@ -408,7 +408,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                     className="flex flex-col gap-3 px-3.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-foreground">
+                      <p className="break-words font-medium text-foreground">
                         {person.name}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
