@@ -35,6 +35,16 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   refetch: vi.fn(),
 }));
+vi.mock("@/api/rbac/queries", () => ({
+  useGetRegistrationOptions: () => ({
+    data: {
+      binusRegions: [
+        { id: "alam-sutera", name: "Alam Sutera" },
+        { id: "kemanggisan", name: "Kemanggisan" },
+      ],
+    },
+  }),
+}));
 vi.mock("@/api/education/queries", () => ({
   useGetCourseGroups: () => mocks.courses,
 }));
@@ -53,6 +63,7 @@ const session: StudyClubSession = {
   startsAt: "2099-11-04T03:00:00.000Z",
   endsAt: "2099-11-04T05:00:00.000Z",
   location: "Room 301",
+  regionId: null,
   meetingUrl: "",
   registrationUrl: "",
   capacity: 30,
@@ -156,6 +167,7 @@ describe("Schedules API integration", () => {
       startsAt: "2099-11-04T03:00:00.000Z",
       endsAt: "2099-11-04T05:00:00.000Z",
       location: "Alam Sutera · A1305",
+      regionId: "alam-sutera",
       meetingUrl: "",
       registrationUrl: "",
       capacity: null,
@@ -170,6 +182,7 @@ describe("Schedules API integration", () => {
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: "Create session" }));
     await fillForm("Online");
+    await selectOption("Region", "Kemanggisan");
     expect(screen.queryByLabelText("Room")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Meeting URL (optional)"), {
       target: { value: "https://example.com/meeting" },
@@ -178,6 +191,7 @@ describe("Schedules API integration", () => {
     await waitFor(() =>
       expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
         location: "Online",
+        regionId: "kemanggisan",
         meetingUrl: "https://example.com/meeting",
       })),
     );
@@ -186,19 +200,19 @@ describe("Schedules API integration", () => {
   it("creates a Responsi schedule using the selected session type", async () => {
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: "Create session" }));
-    await fillForm();
+    await fillForm("Syahdan");
     await selectOption("Session type", "Responsi");
     fireEvent.click(screen.getByRole("button", { name: "Save session" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "Responsi" }),
+      expect.objectContaining({ type: "Responsi", regionId: "kemanggisan" }),
     );
   });
 
   it("previews and edits an existing server session", async () => {
-    mocks.list.mockReturnValue(listResult([{ ...session, type: "Responsi" }]));
+    mocks.list.mockReturnValue(listResult([{ ...session, type: "Responsi", regionId: "kemanggisan" }]));
     renderTab();
     fireEvent.click(
       screen.getByRole("button", { name: "Preview Algorithm practice" }),
@@ -207,6 +221,8 @@ describe("Schedules API integration", () => {
       within(screen.getByRole("dialog")).getByText("Room 301"),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit session" }));
+    expect(screen.getByRole("combobox", { name: "Region" })).toHaveTextContent("Kemanggisan");
+    await selectOption("Region", "Not specified");
     expect(screen.getByLabelText("Start date")).toHaveValue("2099-11-04");
     expect(screen.getByLabelText("Start time")).toHaveValue("10:00");
     fireEvent.change(screen.getByLabelText("Session title"), {
@@ -220,8 +236,9 @@ describe("Schedules API integration", () => {
       id: "session-1",
       payload: expect.objectContaining({
         title: "Updated session",
-         courseId: "algorithms",
-         location: "Room 301",
+        courseId: "algorithms",
+        location: "Room 301",
+        regionId: null,
         type: "Responsi",
       }),
     });

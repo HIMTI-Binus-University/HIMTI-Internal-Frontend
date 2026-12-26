@@ -9656,6 +9656,7 @@ export interface components {
             isPublic?: boolean;
             location: string;
             meetingUrl: string;
+            regionId?: string | null;
             registrationUrl: string;
             /** Format: date-time */
             startsAt: string;
@@ -10952,11 +10953,16 @@ export interface components {
                 location: string;
                 quota?: number;
                 recordingUrl?: string;
+                regionId: string | null;
                 /** Format: date-time */
                 startsAt: string;
                 title: string;
                 /** @enum {string} */
                 type: "Study Club" | "Responsi";
+            }[];
+            regions: {
+                id: string;
+                name: string;
             }[];
             summaries: {
                 academicPeriod: string;
@@ -11101,6 +11107,7 @@ export interface components {
                 isPublic?: boolean;
                 location: string;
                 meetingUrl: string;
+                regionId: string | null;
                 registrationUrl: string;
                 /** Format: date-time */
                 startsAt: string;
@@ -11130,6 +11137,7 @@ export interface components {
                 isPublic?: boolean;
                 location: string;
                 meetingUrl: string;
+                regionId: string | null;
                 registrationUrl: string;
                 /** Format: date-time */
                 startsAt: string;
@@ -11200,6 +11208,7 @@ export interface components {
             isPublic?: boolean;
             location?: string;
             meetingUrl?: string;
+            regionId?: string | null;
             registrationUrl?: string;
             /** Format: date-time */
             startsAt?: string;
@@ -17869,6 +17878,7 @@ export interface operations {
                             endsAt: string;
                             id: string;
                             location: string;
+                            regionId: string | null;
                             registrationUrl: string;
                             /** Format: date-time */
                             startsAt: string;
