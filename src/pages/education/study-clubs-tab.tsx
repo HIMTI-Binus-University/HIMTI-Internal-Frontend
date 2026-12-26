@@ -9,7 +9,6 @@ import {
   MapPin,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -23,7 +22,6 @@ import {
 import { Container } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -32,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import StudyClubPanel from "./study-club-panel";
+import { EducationFilters } from "./education-filters";
 import { EducationTable, EducationTableAction } from "./education-table";
 import {
   formatSessionDate,
@@ -40,6 +39,7 @@ import {
   type StudyClubSession,
   type StudyClubPayload,
 } from "./study-clubs";
+import { useDebounced } from "./use-debounced";
 
 const PAGE_SIZE = 6;
 
@@ -52,6 +52,7 @@ export default function StudyClubsTab() {
     refetch: refetchCourses,
   } = useGetCourseGroups();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
   const courseFilter = params.get("course") ?? "all";
   const [period, setPeriod] = useState<"upcoming" | "past" | "all">(
     params.get("schedule") === "all" ? "all" : "upcoming",
@@ -73,7 +74,7 @@ export default function StudyClubsTab() {
     error: sessionsLoadError,
     refetch: refetchSessions,
   } = useGetStudyClubs({
-    search: search.trim() || undefined,
+    search: debouncedSearch.trim() || undefined,
     course: courseFilter !== "all" ? courseFilter : undefined,
     type: type !== "all" ? type : undefined,
     schedule: period,
@@ -162,19 +163,19 @@ export default function StudyClubsTab() {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
             Schedules
           </h2>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+          <p className="mt-1 text-sm leading-5 text-muted-foreground max-sm:hidden">
             Manage Study Club and Responsi schedules.
           </p>
         </div>
         <Button
           ref={createRef}
           size="sm"
-          className="h-11 sm:shrink-0 lg:h-9"
+          className="h-11 shrink-0 lg:h-9"
           disabled={
             loading ||
             isError ||
@@ -195,8 +196,14 @@ export default function StudyClubsTab() {
       >
         {feedback}
       </p>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_176px_200px_40px]">
-        <div className="relative sm:col-span-2 xl:col-span-1">
+      <EducationFilters
+        className="sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_176px_200px_auto]"
+        activeCount={
+          [courseFilter !== "all", type !== "all", period !== "upcoming"].filter(Boolean).length
+        }
+        onReset={reset}
+        search={
+        <div className="relative sm:col-span-full xl:col-span-1">
           <label className="sr-only" htmlFor="session-search">
             Search sessions
           </label>
@@ -212,9 +219,11 @@ export default function StudyClubsTab() {
               setPage(1);
             }}
             className="h-11 pl-9 lg:h-10"
-            placeholder="Search by title, course, or location..."
+            placeholder="Search sessions..."
           />
         </div>
+        }
+      >
         <Select
           items={courseItems}
           value={courseFilter}
@@ -283,15 +292,7 @@ export default function StudyClubsTab() {
             ))}
           </SelectContent>
         </Select>
-        <IconButton
-          label="Reset filters"
-          tone="danger"
-          className="size-11 border border-danger-border lg:size-10"
-          onClick={reset}
-        >
-          <RotateCcw aria-hidden="true" />
-        </IconButton>
-      </div>
+      </EducationFilters>
       <EducationTable
         caption="Study Club and Responsi sessions. All schedule times are in WIB."
         columns={["Session", "Course", "Schedule (WIB)", "Location", "Status", "Actions"]}

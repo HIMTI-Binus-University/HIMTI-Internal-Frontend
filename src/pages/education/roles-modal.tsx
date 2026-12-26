@@ -1,15 +1,12 @@
 import "./education-dialog.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, ShieldCheck } from "lucide-react";
 
-import { useGetMe } from "@/api/auth/queries";
 import {
   useGetEducationRoles,
-  useGetResponsiEditorCandidates,
   useGrantEducationRole,
   useRevokeEducationRole,
 } from "@/api/education/queries";
-import { useGetUsers } from "@/api/rbac/queries";
 import { backendMessage, useNotification } from "@/components/notification";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,13 +33,6 @@ const ROLE_FILTERS: { value: "all" | EducationRoleName; label: string }[] = [
 
 const PAGE_LIMIT = 10;
 
-type PickerCandidate = {
-  id: string;
-  name: string;
-  email?: string;
-  nim?: string | null;
-};
-
 export function EducationRolesButton() {
   const [open, setOpen] = useState(false);
 
@@ -65,9 +55,6 @@ export function EducationRolesButton() {
 
 export function EducationRolesModal({ onClose }: { onClose: () => void }) {
   const notify = useNotification();
-  const { data: me } = useGetMe();
-  const canSearchUsers = Boolean(me?.permissions?.includes("manage_users"));
-
   const pickerInputRef = useRef<HTMLInputElement>(null);
   const [pickerInput, setPickerInput] = useState("");
   const [pickerSearch, setPickerSearch] = useState("");
@@ -94,46 +81,39 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
     return () => window.clearTimeout(timer);
   }, [listSearchInput]);
 
-  const rolesQuery = useGetEducationRoles({
-    search: listSearch || undefined,
-    role: roleFilter === "all" ? undefined : roleFilter,
-    page,
-    limit: PAGE_LIMIT,
-  });
-
-  const usersQuery = useGetUsers(
-    {
-      page: 1,
-      limit: 20,
-      status: "ACTIVE",
-      search: pickerSearch || undefined,
-    },
-    canSearchUsers && pickerSearch.length > 0,
+  // Without a role the server lists every active user, so ask per role.
+  const listParams = { search: listSearch || undefined, page, limit: PAGE_LIMIT };
+  const editorsQuery = useGetEducationRoles(
+    { ...listParams, role: "Responsi Editor" },
+    roleFilter !== "Responsi Publisher",
   );
-  const candidatesQuery = useGetResponsiEditorCandidates(
-    canSearchUsers ? "" : pickerSearch,
+  const publishersQuery = useGetEducationRoles(
+    { ...listParams, role: "Responsi Publisher" },
+    roleFilter !== "Responsi Editor",
   );
+  const roleQueries =
+    roleFilter === "Responsi Editor"
+      ? [editorsQuery]
+      : roleFilter === "Responsi Publisher"
+        ? [publishersQuery]
+        : [editorsQuery, publishersQuery];
 
-  const pickerSource = canSearchUsers ? usersQuery : candidatesQuery;
-  const pickerResults: PickerCandidate[] = useMemo(() => {
-    if (!pickerSearch) return [];
-    const raw = canSearchUsers ? usersQuery.data?.data : candidatesQuery.data;
-    return raw ?? [];
-  }, [canSearchUsers, candidatesQuery.data, pickerSearch, usersQuery.data]);
+  const pickerQuery = useGetEducationRoles(
+    { search: pickerSearch, page: 1, limit: 20 },
+    pickerSearch.length > 0,
+  );
+  const pickerResults = pickerSearch ? (pickerQuery.data?.data ?? []) : [];
 
   const pickerWaiting =
     pickerInput.trim() !== pickerSearch ||
-    (pickerSearch.length > 0 && pickerSource.isFetching);
+    (pickerSearch.length > 0 && pickerQuery.isFetching);
 
   const grantMutation = useGrantEducationRole();
   const revokeMutation = useRevokeEducationRole();
 
-  const serverUsers = useMemo(
-    () => rolesQuery.data?.data ?? [],
-    [rolesQuery.data?.data],
-  );
+  const serverUsers = roleQueries.flatMap((query) => query.data?.data ?? []);
 
-  const mergedAssignedUsers = useMemo(() => {
+  const mergedAssignedUsers = (() => {
     const byId = new Map<string, EducationRoleUser>();
     for (const user of serverUsers) {
       byId.set(user.id, localUsers[user.id] ?? user);
@@ -158,16 +138,18 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
       if (roleFilter !== "all" && !user.roles.includes(roleFilter)) return false;
       return true;
     });
-  }, [listSearch, localUsers, roleFilter, serverUsers]);
+  })();
 
   const getUserRoles = (userId: string): EducationRoleName[] => {
     if (localUsers[userId]) return localUsers[userId].roles;
-    const found = serverUsers.find((user) => user.id === userId);
+    const found = [...pickerResults, ...serverUsers].find(
+      (user) => user.id === userId,
+    );
     return found?.roles ?? [];
   };
 
   const toggleRole = async (
-    user: PickerCandidate,
+    user: EducationRoleUser,
     roleName: EducationRoleName,
     nextChecked: boolean,
   ) => {
@@ -218,7 +200,10 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const pagination = rolesQuery.data?.pagination;
+  const totalPages = Math.max(
+    1,
+    ...roleQueries.map((query) => query.data?.pagination.totalPages ?? 1),
+  );
   const isBusy = pendingKey !== null;
 
   return (
@@ -244,9 +229,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
               htmlFor="education-role-user-search"
               className="block text-sm font-medium text-foreground"
             >
-              {canSearchUsers
-                ? "Add user by name or email"
-                : "Add user by name"}
+              Add user by name, email or NIM
             </label>
             <div className="relative">
               <Search
@@ -257,11 +240,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                 ref={pickerInputRef}
                 id="education-role-user-search"
                 className="pl-9"
-                placeholder={
-                  canSearchUsers
-                    ? "Search active users by name or email"
-                    : "Enter at least two characters"
-                }
+                placeholder="Search active users"
                 value={pickerInput}
                 onChange={(event) => setPickerInput(event.target.value)}
                 maxLength={100}
@@ -273,14 +252,14 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                 Searching...
               </p>
             )}
-            {pickerSearch.length > 0 && pickerSource.isError && (
+            {pickerSearch.length > 0 && pickerQuery.isError && (
               <p role="alert" className="text-sm text-destructive">
                 Search failed. Try again.
               </p>
             )}
             {!pickerWaiting &&
               pickerSearch.length > 0 &&
-              !pickerSource.isError &&
+              !pickerQuery.isError &&
               pickerResults.length === 0 && (
                 <p role="status" className="text-sm text-muted-foreground">
                   No matching active users found.
@@ -309,7 +288,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                           </p>
                         )}
                       </div>
-                      <div className="grid shrink-0 gap-2 min-[400px]:grid-cols-2">
+                      <div className="grid shrink-0 grid-cols-2 gap-2">
                         {ROLE_NAMES.map((roleName) => {
                           const checked = activeRoles.includes(roleName);
                           const shortLabel =
@@ -393,11 +372,11 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
               />
             </div>
 
-            {rolesQuery.isLoading ? (
+            {roleQueries.some((query) => query.isLoading) ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
                 Loading role assignments...
               </p>
-            ) : rolesQuery.isError ? (
+            ) : roleQueries.some((query) => query.isError) ? (
               <div role="alert" className="space-y-2 py-4">
                 <p className="text-sm text-destructive">
                   Could not load role assignments.
@@ -406,7 +385,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void rolesQuery.refetch()}
+                  onClick={() => roleQueries.forEach((query) => void query.refetch())}
                 >
                   Retry
                 </Button>
@@ -436,7 +415,7 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                         {[person.email, person.nim].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    <div className="grid shrink-0 gap-2 min-[400px]:grid-cols-2">
+                    <div className="grid shrink-0 grid-cols-2 gap-2">
                       {ROLE_NAMES.map((roleName) => {
                         const checked = person.roles.includes(roleName);
                         const shortLabel =
@@ -466,10 +445,10 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
               </ul>
             )}
 
-            {pagination && pagination.totalPages > 1 && (
+            {totalPages > 1 && (
               <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
                 <span>
-                  Page {pagination.page} of {pagination.totalPages}
+                  Page {page} of {totalPages}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -486,11 +465,11 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={page >= pagination.totalPages}
+                    disabled={page >= totalPages}
                     aria-label="Next page"
                     onClick={() =>
                       setPage((current) =>
-                        Math.min(pagination.totalPages, current + 1),
+                        Math.min(totalPages, current + 1),
                       )
                     }
                   >

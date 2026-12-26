@@ -6,6 +6,7 @@ import { useGetCourseGroups, useGetResponsi } from "@/api/education/queries";
 import { Container, PageLayout } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import type { ResponsiSummary } from "@/types/education";
+import { academicYears, currentAcademicYear } from "./academic-years";
 import ResponsiWorkspace from "./responsi-workspace";
 
 export default function SummaryEditorPage() {
@@ -25,7 +26,7 @@ export default function SummaryEditorPage() {
         title: "Untitled summary",
         summaryType: params.get("type") === "Study Club" ? "Study Club" : "Responsi",
         course: course || courses[0]?.name || "",
-        academicPeriod: "2026/2027",
+        academicPeriod: currentAcademicYear(),
         examType: "Mid Exam",
         pic: "Unassigned",
         status: "DRAFT",
@@ -38,16 +39,14 @@ export default function SummaryEditorPage() {
     ...courses.map((group) => group.name),
     ...(summary?.course ? [summary.course] : []),
   ])].sort();
-  const periodOptions = [...new Set([
-    "2026/2027", "2025/2026", "2024/2025", "2023/2024",
-    ...(summary ? [summary.academicPeriod] : []),
-  ])];
+  const periodOptions = academicYears(summary ? [summary.academicPeriod] : []);
 
   return (
     <PageLayout
       icon={FileText}
       title={isNew ? "Create summary" : "Summary editor"}
-      breadcrumbs={["Education", "Summaries", isNew ? "Create" : "Editor"]}
+      breadcrumbs={["Summaries", isNew ? "Create" : "Editor"]}
+      backTo={listUrl}
       fullHeight
     >
       {loading ? (

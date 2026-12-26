@@ -4,12 +4,14 @@ import type { KeyboardEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
+import { useGetMe } from "@/api/auth/queries";
 import { Container, PageLayout } from "@/components/Utils";
 import type { EducationTabId } from "@/types/education";
 import CourseGroupsTab from "./course-groups-tab";
 import { EducationAnnouncementButton } from "./announcement-modal";
 import { EducationRolesButton } from "./roles-modal";
 import ResponsiTab from "./responsi-tab";
+import { summaryAccess } from "./permissions";
 import VideosTab from "./videos-tab";
 import StudyClubsTab from "./study-clubs-tab";
 
@@ -74,12 +76,16 @@ const PlaceholderTab = ({ tab }: { tab: EducationTab }) => {
 };
 
 const EducationPage = () => {
+  const { data: me } = useGetMe();
+  // Everything except summaries is limited to Education managers.
+  const { canManage } = summaryAccess(me?.permissions);
+  const tabs = canManage ? EDUCATION_TABS : [DEFAULT_TAB];
   const [searchParams, setSearchParams] = useSearchParams();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const tabParam = searchParams.get("tab") ?? "";
   const requestedTab = LEGACY_TABS[tabParam] ?? tabParam;
   const activeTab =
-    EDUCATION_TABS.find((tab) => tab.id === requestedTab) ?? DEFAULT_TAB;
+    tabs.find((tab) => tab.id === requestedTab) ?? DEFAULT_TAB;
 
   const selectTab = (tab: EducationTab) => {
     if (tab.id === DEFAULT_TAB.id) {
@@ -132,16 +138,21 @@ const EducationPage = () => {
             >
               Education
             </h2>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-              Manage summaries, schedules, videos, and course groups.
+            <p className="mt-1 text-sm leading-5 text-muted-foreground max-sm:hidden">
+              {canManage
+                ? "Manage summaries, schedules, videos, and course groups."
+                : "Write, review, and publish summaries."}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:w-full">
-            <EducationRolesButton />
-            <EducationAnnouncementButton />
-          </div>
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2 lg:shrink-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
+              <EducationRolesButton />
+              <EducationAnnouncementButton />
+            </div>
+          )}
         </section>
 
+        {canManage && <>
         <div className="md:hidden">
           <label htmlFor="education-section-select" className="sr-only">
             Education section
@@ -209,11 +220,12 @@ const EducationPage = () => {
             );
           })}
         </div>
+        </>}
 
         <div
-          role="tabpanel"
+          role={canManage ? "tabpanel" : undefined}
           id={`education-panel-${activeTab.id}`}
-          aria-labelledby={`education-tab-${activeTab.id}`}
+          aria-labelledby={canManage ? `education-tab-${activeTab.id}` : undefined}
           className="flex min-h-0 flex-1 flex-col"
         >
           {activeTab.id === "summaries" ? (

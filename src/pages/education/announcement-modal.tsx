@@ -94,7 +94,9 @@ export function EducationAnnouncementButton() {
         onClick={() => setOpen(true)}
       >
         <Megaphone aria-hidden="true" className="size-4" />
-        Hero Announcement
+        <span>
+          <span className="max-sm:sr-only">Hero </span>Announcement
+        </span>
         {announcement && (
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${

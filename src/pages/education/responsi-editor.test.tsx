@@ -221,3 +221,15 @@ it("exposes image controls on selection and keeps insecure sources out of the ed
   expect(await screen.findByRole("slider", { name: "Image width" })).toBeInTheDocument();
   expect(image.parentElement?.querySelectorAll(".resize-handle")).toHaveLength(2);
 });
+
+it("reports unedited text exactly as stored after an undone edit", async () => {
+  const onChange = vi.fn();
+  const stored = "Pointers & arrays\n\n* one\n* two\n\n__bold__";
+  render(<ResponsiEditor value={stored} onChange={onChange} />);
+  const textbox = await screen.findByRole("textbox", { name: "Summary content" });
+  const { editor } = textbox as unknown as { editor: Editor };
+  act(() => void editor.commands.insertContent("New "));
+  expect(onChange.mock.lastCall?.[0]).toContain("&amp;");
+  act(() => void editor.commands.undo());
+  expect(onChange).toHaveBeenLastCalledWith(stored);
+});
