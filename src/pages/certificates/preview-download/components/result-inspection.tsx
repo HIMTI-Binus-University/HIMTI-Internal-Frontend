@@ -51,7 +51,7 @@ const ResultInspection = ({ summary, reviewCount, onReviewNext }: ResultInspecti
     title="Result inspection"
     description={`${summary.total} ready to export`}
     compact
-    className="lg:h-auto lg:min-h-[10rem] lg:flex-1"
+    className="lg:h-auto lg:shrink-0"
     bodyClassName="py-1"
     actions={
       reviewCount > 0 ? (

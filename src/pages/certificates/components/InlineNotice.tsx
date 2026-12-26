@@ -40,14 +40,16 @@ const InlineNotice = ({ tone, children, action, className }: InlineNoticeProps) 
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm",
+        "flex items-start gap-x-3 gap-y-1 rounded-lg border px-3 py-2.5 text-sm",
         box,
+        // On phones the controls move below the message instead of squeezing it.
+        action && "flex-wrap",
         className,
       )}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      <div className="min-w-0 flex-1">{children}</div>
-      {action && <div className="shrink-0">{action}</div>}
+      <div className={cn("min-w-0 flex-1", action && "basis-56")}>{children}</div>
+      {action && <div className="shrink-0 max-sm:ml-4">{action}</div>}
     </div>
   );
 };

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useCertificateStore } from "../store";
+import { cn } from "@/lib/utils";
 import WizardFooter from "../components/WizardFooter";
+import { WORK_AREA_HEIGHT } from "../components/steps";
 import CertificatePreview from "./CertificatePreview";
 import ResultInspection from "./components/result-inspection";
 import OutputFormat, { type OutputOption } from "./components/output-format";
@@ -120,7 +122,7 @@ const PreviewDownload = () => {
 
   return (
     <>
-      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)] lg:gap-5">
+      <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)] lg:gap-5", WORK_AREA_HEIGHT)}>
         <CertificatePreview
           fits={fits}
           currentIndex={currentIndex}

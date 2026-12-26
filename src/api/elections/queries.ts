@@ -143,17 +143,36 @@ export const useCreateCandidate = (id: string) =>
     id,
   );
 
-export const useUpdateCandidate = (electionId: string) =>
-  useElectionMutation(
+export const useUpdateCandidate = (electionId: string) => {
+  const client = useQueryClient();
+  return useElectionMutation(
     ({ id, ...payload }: Partial<Omit<CandidatePayload, "ballotNumber">> & { id: string }) =>
       apiClient
         .put<ElectionResponse<ElectionCandidate>>(
           path(Api.electionCandidate, "candidateId", id),
           payload,
         )
-        .then((response) => response.data.data),
+        .then((response) => {
+          const saved = response.data.data;
+          // Show the saved details at once, so reopening the form before the
+          // refetch lands never starts from the old ones.
+          client.setQueryData<Election>(
+            electionKeys.detail(electionId),
+            (election) =>
+              election && {
+                ...election,
+                candidates: election.candidates.map((candidate) =>
+                  candidate.id === saved.id
+                    ? { ...candidate, ...saved }
+                    : candidate,
+                ),
+              },
+          );
+          return saved;
+        }),
     electionId,
   );
+};
 
 export const useTransitionElection = (
   id: string,

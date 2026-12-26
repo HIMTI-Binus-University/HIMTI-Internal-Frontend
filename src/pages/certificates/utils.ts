@@ -1,68 +1,4 @@
-import * as XLSX from "xlsx";
 import type { NameEntry } from "./types";
-import { MAX_NAMES_PER_BATCH } from "./constants";
-
-/**
- * Parse CSV file to array of names
- */
-export const parseCSV = async (file: File): Promise<string[]> => {
-  const data = await file.arrayBuffer();
-  const workbook = XLSX.read(data, { type: "array" });
-  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-  const jsonData = XLSX.utils.sheet_to_json(firstSheet, {
-    header: 1,
-  }) as unknown[][];
-
-  if (jsonData.length === 0) return [];
-
-  const firstRow = jsonData[0] as string[];
-  let dataStartIndex = 0;
-  let nameColumnIndex = 0;
-
-  if (
-    firstRow.some(
-      (cell) =>
-        typeof cell === "string" &&
-        (cell.toLowerCase() === "nama" || cell.toLowerCase() === "name"),
-    )
-  ) {
-    dataStartIndex = 1;
-    nameColumnIndex = firstRow.findIndex(
-      (cell) =>
-        typeof cell === "string" &&
-        (cell.toLowerCase() === "nama" || cell.toLowerCase() === "name"),
-    );
-  }
-
-  const names = jsonData
-    .slice(dataStartIndex)
-    .map((row) => {
-      const cell = (row as unknown[])[nameColumnIndex];
-      return typeof cell === "string" ? cell.trim() : String(cell || "").trim();
-    })
-    .filter((name) => name.length > 0)
-    .slice(0, MAX_NAMES_PER_BATCH);
-
-  return names;
-};
-
-/**
- * Parse XLSX file to array of names
- */
-export const parseXLSX = async (file: File): Promise<string[]> => {
-  return parseCSV(file);
-};
-
-/**
- * Parse manual textarea input to array of names
- */
-export const parseManualInput = (input: string): string[] => {
-  return input
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .slice(0, MAX_NAMES_PER_BATCH);
-};
 
 /**
  * Convert array of name strings to NameEntry objects
@@ -84,10 +20,6 @@ export const findLongestName = (names: NameEntry[]): NameEntry | null => {
     current.name.length > longest.name.length ? current : longest,
   );
 };
-
-// Pure helper lives in its own file so it can be used (and tested) without
-// pulling in the spreadsheet parser this module imports.
-export { abbreviateName } from "./utils/nameFormat";
 
 /**
  * Generate unique ID

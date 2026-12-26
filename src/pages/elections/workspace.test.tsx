@@ -56,7 +56,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderPage() {
+function renderPage(path = "/elections/election-1") {
   return render(
     <QueryClientProvider
       client={
@@ -68,7 +68,7 @@ function renderPage() {
         })
       }
     >
-      <MemoryRouter initialEntries={["/elections/election-1"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route
             path="/elections/:electionId"
@@ -143,4 +143,79 @@ test("disables the switch while saving", async () => {
   await waitFor(() => expect(toggle).toBeDisabled());
   finish({ data: { data: { ...election } } });
   await waitFor(() => expect(toggle).toBeEnabled());
+});
+
+const candidate = (number: number, name: string) => ({
+  id: `candidate-${number}`,
+  electionId: "election-1",
+  ballotNumber: number,
+  name,
+  photoUrl: null,
+  biography: `${name} biography`,
+  slogan: null,
+  vision: `${name} vision`,
+  mission: `${name} mission`,
+  videoUrl: null,
+  workPrograms: [`${name} program`],
+  experiences: [],
+  isActive: true,
+});
+
+function mockDraftWithCandidates() {
+  const draft = {
+    ...election,
+    status: "DRAFT",
+    candidates: [candidate(1, "First Sample"), candidate(2, "Second Sample")],
+  };
+  vi.mocked(apiClient.get).mockImplementation(async () => ({
+    data: { data: draft },
+  }));
+}
+
+test("switching between candidates shows and saves the one whose Edit was pressed", async () => {
+  mockDraftWithCandidates();
+  const put = vi
+    .spyOn(apiClient, "put")
+    .mockResolvedValue({ data: { data: candidate(2, "Second Sample") } });
+  renderPage("/elections/election-1?section=candidates");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Edit First Sample" }));
+  fireEvent.change(screen.getByLabelText("Vision *"), {
+    target: { value: "Unsaved change" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Edit Second Sample" }));
+
+  expect(screen.getByRole("heading", { name: "Edit Second Sample" })).toHaveFocus();
+  expect(screen.getByLabelText("Name *")).toHaveValue("Second Sample");
+  expect(screen.getByLabelText("Biography")).toHaveValue("Second Sample biography");
+  expect(screen.getByLabelText("Vision *")).toHaveValue("Second Sample vision");
+  fireEvent.click(screen.getByRole("button", { name: "Save candidate" }));
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      expect.stringContaining("candidate-2"),
+      expect.objectContaining({
+        name: "Second Sample",
+        vision: "Second Sample vision",
+        mission: "Second Sample mission",
+        workPrograms: ["Second Sample program"],
+      }),
+    ),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Edit Second Sample" }),
+  ).toHaveFocus();
+});
+
+test("keeps the candidate form open when saving fails", async () => {
+  mockDraftWithCandidates();
+  vi.spyOn(apiClient, "put").mockRejectedValue(new Error("offline"));
+  renderPage("/elections/election-1?section=candidates");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit First Sample" }));
+  fireEvent.change(screen.getByLabelText("Name *"), {
+    target: { value: "Renamed Sample" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save candidate" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The request failed.");
+  expect(screen.getByLabelText("Name *")).toHaveValue("Renamed Sample");
 });
