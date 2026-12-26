@@ -267,17 +267,11 @@ const CourseGroupsTab = () => {
           ref={detailsRef}
           tabIndex={-1}
           aria-label="Course details"
-          className="flex min-h-0 scroll-mt-4 flex-col overflow-hidden rounded-xl border border-border outline-none"
+          className={`${isError || (courses.length && !filteredCourses.length) ? "hidden" : "flex"} min-h-0 scroll-mt-4 flex-col overflow-hidden rounded-xl border border-border outline-none`}
         >
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center p-6 text-center">
               <p className="text-sm text-muted-foreground">Loading course...</p>
-            </div>
-          ) : isError ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Could not load course groups.
-              </p>
             </div>
           ) : selectedCourse ? (
             <>
@@ -422,7 +416,7 @@ const CourseGroupsTab = () => {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Overview of topics and concepts covered in this course..."
-                className="flex min-h-20 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-muted"
+                className="flex min-h-36 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-muted"
               />
             </div>
 

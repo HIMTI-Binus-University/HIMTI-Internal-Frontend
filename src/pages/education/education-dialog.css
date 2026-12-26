@@ -11,8 +11,15 @@
   scroll-padding-block: 1rem 5rem;
 }
 
+/* The close button: easy to tap on a phone. */
+.education-dialog > button:last-child {
+  @apply right-2.5 top-2.5 grid size-11 place-items-center lg:right-3 lg:top-3 lg:size-9;
+}
+
 .education-dialog .education-actions {
   @apply sticky -bottom-5 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-border bg-card px-5 py-4;
+  /* Outranks the form's space-y margin, which left a gap under the buttons. */
+  margin-bottom: -1.25rem !important;
 }
 
 @media (max-height: 600px) {

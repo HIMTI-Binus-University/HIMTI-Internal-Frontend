@@ -108,6 +108,15 @@ const VideosTab = () => {
     }
   }, [page, videos.data?.pagination]);
 
+  const resetFilters = () => {
+    setSearch("");
+    setStatus("");
+    setPage(1);
+    const next = new URLSearchParams(params);
+    next.delete("courseId");
+    setParams(next, { replace: true });
+  };
+
   const openEditor = (video: EducationVideo | null, trigger: HTMLElement) => {
     editorTrigger.current = trigger;
     setEditing(video);
@@ -190,7 +199,8 @@ const VideosTab = () => {
       </div>
 
       <EducationFilters
-        className="sm:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)]"
+        className="sm:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)_auto]"
+        onReset={resetFilters}
         activeCount={[courseId, status].filter(Boolean).length}
         search={
         <div className="relative">
@@ -239,7 +249,14 @@ const VideosTab = () => {
             <EducationTableAction onClick={() => void videos.refetch()}>Retry</EducationTableAction>
           </>
         ) : !videos.data?.data.length ? (
-          <p>No videos found. Add a video or adjust the filters.</p>
+          search.trim() || courseId || status ? (
+            <>
+              <p>No videos match these filters.</p>
+              <EducationTableAction onClick={resetFilters}>Reset filters</EducationTableAction>
+            </>
+          ) : (
+            <p>No videos yet.</p>
+          )
         ) : null}
       >
             {!videos.isError && videos.data?.data.map((video) => {
@@ -269,7 +286,7 @@ const VideosTab = () => {
                     )}
                   </div>
                 </div></td>
-                <td className="min-w-52">{video.session ? (<><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></>) : <span className="text-xs text-muted-foreground">Standalone tutor video</span>}</td>
+                <td className="min-w-48">{video.session ? (<><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></>) : <span className="text-xs text-muted-foreground">Standalone tutor video</span>}</td>
                 <td className="min-w-40 text-muted-foreground">{video.session?.course.name ?? video.course?.name ?? "Unknown course"}</td>
                 <td><span className={video.status === "PUBLISHED" ? "rounded-md bg-semantic-success-background px-2 py-1 text-xs font-medium text-semantic-success" : "rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"}>{video.status === "PUBLISHED" ? "Published" : "Draft"}</span></td>
                 <td><div className="flex gap-2">

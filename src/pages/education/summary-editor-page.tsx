@@ -63,7 +63,6 @@ export default function SummaryEditorPage() {
           initialPreview={!isNew && params.get("preview") === "1"}
           courseOptions={courseOptions}
           periodOptions={periodOptions}
-          onClose={() => navigate(listUrl, { replace: true })}
           onSaved={(saved) => {
             if (isNew) {
               const search = course ? `?course=${encodeURIComponent(course)}` : "";

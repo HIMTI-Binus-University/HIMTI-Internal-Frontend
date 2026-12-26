@@ -11,7 +11,11 @@ export const summaryAccess = (permissions: readonly string[] = []) => {
 
   return {
     canManage,
-    canCreate: has("create_education_summary", "edit_responsi"),
+    canCreate: has(
+      "create_education_summary",
+      "edit_education_summary",
+      "edit_responsi",
+    ),
     /** Without canManage, editing also needs an assignment to the summary. */
     canEditAssigned: has("edit_education_summary", "edit_responsi"),
     canReview: has("review_education_summary", "publish_responsi"),

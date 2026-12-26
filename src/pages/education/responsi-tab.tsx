@@ -231,6 +231,10 @@ const ResponsiTab = () => {
     }
   };
 
+  const hasFilters = Boolean(search.trim()) ||
+    [summaryTypeFilter, courseFilter, periodFilter, examTypeFilter, statusFilter]
+      .some((value) => value !== ALL);
+
   const editorUrl = (id: string, preview = false) => {
     const params = new URLSearchParams();
     if (courseFilter !== ALL) params.set("course", courseFilter);
@@ -416,7 +420,14 @@ const ResponsiTab = () => {
               <EducationTableAction onClick={() => void refetch()}>Retry</EducationTableAction>
             </>
           ) : !visibleRows.length ? (
-            <p>No summaries match these filters.</p>
+            hasFilters ? (
+              <>
+                <p>No summaries match these filters.</p>
+                <EducationTableAction onClick={resetFilters}>Reset filters</EducationTableAction>
+              </>
+            ) : (
+              <p>No summaries yet.</p>
+            )
           ) : null
         }
       >
@@ -487,7 +498,7 @@ const ResponsiTab = () => {
                 })}
       </EducationTable>
 
-      {!isLoading && !isError && <div className="flex flex-none flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {totalResults > 0 && <div className="flex flex-none flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           Showing {firstRow}-{lastRow} of {totalResults} results
         </p>

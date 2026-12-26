@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { academicYears, currentAcademicYear } from "./academic-years";
 
-it("moves to the next academic year in September, Jakarta time", () => {
-  expect(currentAcademicYear(new Date("2027-08-31T16:59:59Z"))).toBe("2026/2027");
-  expect(currentAcademicYear(new Date("2027-08-31T17:00:00Z"))).toBe("2027/2028");
+it("moves to the next academic year in August, Jakarta time", () => {
+  expect(currentAcademicYear(new Date("2027-07-31T16:59:59Z"))).toBe("2026/2027");
+  expect(currentAcademicYear(new Date("2027-07-31T17:00:00Z"))).toBe("2027/2028");
   expect(currentAcademicYear(new Date("2028-01-15T00:00:00Z"))).toBe("2027/2028");
 });
 

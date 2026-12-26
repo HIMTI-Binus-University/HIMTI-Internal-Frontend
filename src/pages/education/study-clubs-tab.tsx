@@ -299,8 +299,8 @@ export default function StudyClubsTab() {
         state={loading ? (
           <p role="status">Loading courses and sessions...</p>
         ) : isError ? (
-          <div role="alert" className="mx-auto max-w-lg">
-            <p className="text-sm text-destructive">
+          <div className="mx-auto max-w-lg">
+            <p role="alert" className="text-sm text-destructive">
               Could not load courses or sessions. Check the connection and try
               again.
             </p>
@@ -430,42 +430,45 @@ export default function StudyClubsTab() {
                 );
               })}
       </EducationTable>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            Showing {total ? (currentPage - 1) * PAGE_SIZE + 1 : 0}-
-            {Math.min(currentPage * PAGE_SIZE, total)} of {total} sessions
-          </p>
+      {total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              Showing {(currentPage - 1) * PAGE_SIZE + 1}-
+              {Math.min(currentPage * PAGE_SIZE, total)} of {total} sessions
+            </p>
+          </div>
+          <nav
+            aria-label="Schedules pagination"
+            className="flex items-center gap-2"
+          >
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-11"
+              aria-label="Previous sessions page"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <span className="text-sm tabular-nums">
+              {currentPage} / {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-11"
+              aria-label="Next sessions page"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </nav>
         </div>
-        <nav
-          aria-label="Schedules pagination"
-          className="flex items-center gap-2"
-        >
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-11"
-            aria-label="Previous sessions page"
-            disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <span className="text-sm tabular-nums">
-            {currentPage} / {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-11"
-            aria-label="Next sessions page"
-            disabled={currentPage >= totalPages}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </nav>
-      </div>
+      )}
+
       {panel && (
         <StudyClubPanel
           key={`${panel.session?.id ?? "new"}-${panel.preview}`}
