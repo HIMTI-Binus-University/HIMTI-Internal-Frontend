@@ -1,7 +1,7 @@
-import { useEffect, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { AxiosError } from "axios";
 import { CalendarCheck } from "lucide-react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import {
   useCreateElection,
@@ -12,7 +12,8 @@ import { PageLayout } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { Textarea } from "@/components/ui/textarea";
+import { ElectionLoadState } from "./election-load-state";
 
 const localDate = (value?: string | null) =>
   value ? new Date(value).toLocaleString("sv-SE").slice(0, 16) : "";
@@ -36,7 +37,13 @@ export default function ElectionEditorPage() {
     if (existing && existing.status !== "DRAFT")
       navigate(`/elections/${existing.id}`, { replace: true });
   }, [existing, navigate]);
-  if (electionId && query.isError) return <Navigate to="/elections" replace />;
+  // Never offer the form before the saved details are there to fill it.
+  if (electionId && !existing)
+    return (
+      <PageLayout icon={CalendarCheck} title="Edit election" backTo="/elections">
+        <ElectionLoadState query={query} />
+      </PageLayout>
+    );
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,7 +83,7 @@ export default function ElectionEditorPage() {
       backTo={existing ? `/elections/${existing.id}` : "/elections"}
     >
       <form
-        className="mx-auto max-w-3xl"
+        className="mx-auto w-full max-w-3xl"
         onSubmit={submit}
         onChange={() => setError("")}
       >
@@ -107,11 +114,10 @@ export default function ElectionEditorPage() {
             </label>
             <label className="space-y-2 sm:col-span-2">
               <span className="text-sm font-semibold">Description</span>
-              <textarea
+              <Textarea
                 name="description"
                 defaultValue={existing?.description ?? ""}
                 rows={4}
-                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </label>
             <label className="space-y-2">
@@ -166,7 +172,7 @@ export default function ElectionEditorPage() {
             Cancel
           </Button>
           <Button disabled={create.isPending || update.isPending}>
-            Save draft
+            {create.isPending || update.isPending ? "Saving..." : "Save draft"}
           </Button>
         </div>
       </form>

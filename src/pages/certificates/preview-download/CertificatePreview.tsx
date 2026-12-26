@@ -233,7 +233,7 @@ const CertificatePreview = ({ fits, currentIndex, onIndexChange }: CertificatePr
         </Select>
       }
       footer={
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
           <Button
             variant="ghost"
             onClick={() => onIndexChange(Math.max(0, safeIndex - 1))}
@@ -242,7 +242,11 @@ const CertificatePreview = ({ fits, currentIndex, onIndexChange }: CertificatePr
             <ChevronLeft aria-hidden="true" />
             Previous
           </Button>
-          <Button variant="outline" onClick={handleLongestName}>
+          <Button
+            variant="outline"
+            className="max-sm:order-last max-sm:col-span-2 lg:max-xl:order-last lg:max-xl:col-span-2"
+            onClick={handleLongestName}
+          >
             Longest name
           </Button>
           <Button

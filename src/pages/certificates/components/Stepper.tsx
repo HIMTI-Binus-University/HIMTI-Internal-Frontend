@@ -27,7 +27,7 @@ const Stepper = ({ current, maxReachable, onSelect }: StepperProps) => (
               disabled={isLocked}
               onClick={() => onSelect(step)}
               className={cn(
-                "flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4",
+                "flex h-full min-h-12 w-full flex-col items-center justify-center gap-1.5 rounded-lg px-1.5 py-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
                 isCurrent
                   ? "bg-semantic-info-background font-semibold text-primary"
                   : "text-foreground hover:bg-muted/60",
@@ -47,7 +47,7 @@ const Stepper = ({ current, maxReachable, onSelect }: StepperProps) => (
               >
                 {isDone ? <Check className="size-3.5" /> : step}
               </span>
-              <span className="truncate">{label}</span>
+              <span className="min-w-0 text-center sm:text-left">{label}</span>
             </button>
           </li>
         );

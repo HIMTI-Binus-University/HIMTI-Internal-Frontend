@@ -2,7 +2,9 @@ import { FileImage, FileText } from "lucide-react";
 
 import { ContainerSection } from "@/components/Utils";
 import { useCertificateStore } from "../store";
+import { cn } from "@/lib/utils";
 import WizardFooter from "../components/WizardFooter";
+import { WORK_AREA_HEIGHT } from "../components/steps";
 import UploadTemplate from "./UploadTemplate";
 import UploadPanel from "./UploadPanel";
 
@@ -29,7 +31,7 @@ const UploadNames = ({ onEditingChange, isEditing }: UploadNamesProps) => {
 
   return (
     <>
-      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-5">
+      <div className={cn("grid gap-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-5", WORK_AREA_HEIGHT)}>
         <ContainerSection
           icon={FileImage}
           title="Certificate Template"

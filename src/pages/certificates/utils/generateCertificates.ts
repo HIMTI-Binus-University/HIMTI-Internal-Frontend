@@ -1,4 +1,4 @@
-import { Canvas, FabricImage, Shadow, Textbox } from "fabric";
+import { FabricImage, Shadow, StaticCanvas, Textbox } from "fabric";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
@@ -10,6 +10,8 @@ import {
   getBoxWidth,
   type FitResult,
 } from "./fitName";
+import { findChangedArea } from "./changedArea";
+import { encodeOpaquePng } from "./opaquePng";
 
 export type CertificateFormat = "png-zip" | "pdf-zip" | "pdf-multi";
 
@@ -34,20 +36,21 @@ const loadImageElement = (url: string) =>
 // large batches do not freeze the tab.
 const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+/** Draws one certificate, or the template alone when there is no name to draw. */
 const createCertificateCanvas = (
   template: CertificateTemplate,
   templateImage: HTMLImageElement,
-  fit: FitResult,
+  fit: FitResult | null,
   textSettings: TextSettings,
-): Canvas => {
-  const canvasElement = document.createElement("canvas");
-  canvasElement.width = template.width;
-  canvasElement.height = template.height;
-
-  const canvas = new Canvas(canvasElement, {
+): StaticCanvas => {
+  const canvas = new StaticCanvas(undefined, {
     width: template.width,
     height: template.height,
     backgroundColor: "#ffffff",
+    // Certificates are always exported at the template's own size, so the
+    // larger buffer for high-density (phone) screens is only wasted memory.
+    enableRetinaScaling: false,
+    renderOnAddRemove: false,
   });
 
   // The decoded bitmap is shared, so each certificate only wraps it.
@@ -61,7 +64,7 @@ const createCertificateCanvas = (
   });
 
   canvas.add(background);
-  canvas.sendObjectToBack(background);
+  if (!fit) return canvas;
 
   const centerX = (textSettings.x / 100) * template.width;
   const centerY = (textSettings.y / 100) * template.height;
@@ -110,7 +113,6 @@ const createCertificateCanvas = (
   textbox.setCoords();
 
   canvas.add(textbox);
-  canvas.renderAll();
 
   return canvas;
 };
@@ -140,14 +142,12 @@ const createUniqueNamer = () => {
  */
 const renderAll = async (
   options: GenerateOptions,
-  handle: (dataURL: string, name: string, index: number) => void | Promise<void>,
+  templateImage: HTMLImageElement,
+  handle: (certificate: HTMLCanvasElement, name: string, index: number) => void | Promise<void>,
 ) => {
   const { template, names, textSettings, onProgress } = options;
 
-  const [templateImage] = await Promise.all([
-    loadImageElement(template.url),
-    ensureFontReady(textSettings),
-  ]);
+  await ensureFontReady(textSettings);
 
   const measure = createCanvasMeasure(textSettings);
   const boxWidth = getBoxWidth(textSettings, template.width);
@@ -158,13 +158,10 @@ const renderAll = async (
     const canvas = createCertificateCanvas(template, templateImage, fit, textSettings);
 
     try {
-      const dataURL = canvas.toDataURL({
-        format: "png",
-        quality: 1,
-        multiplier: 1,
-      });
-
-      await handle(dataURL, name, i);
+      const certificate = canvas.toCanvasElement();
+      await handle(certificate, name, i);
+      // Free the pixels now; phones run out of canvas memory before the GC runs.
+      certificate.width = 0;
     } finally {
       canvas.dispose();
     }
@@ -179,45 +176,100 @@ const createPdf = (template: CertificateTemplate) =>
     orientation: template.width > template.height ? "landscape" : "portrait",
     unit: "px",
     format: [template.width, template.height],
+    compress: true,
   });
 
-export const generatePNGZip = async (options: GenerateOptions): Promise<void> => {
+/**
+ * Prepares PDF pages for one template. Certificates only differ where the name
+ * is drawn, so a page is the template image plus a lossless cut-out of that
+ * area. A document stores the template once, however many pages it has.
+ */
+const createPageWriter = async (
+  { template, textSettings }: GenerateOptions,
+  templateImage: HTMLImageElement,
+) => {
+  const { file, width, height } = template;
+  const page = document.createElement("canvas");
+  page.width = width;
+  page.height = height;
+  const context = page.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("This browser cannot draw the certificates");
+
+  // Drawn exactly like the certificates, so only the name can differ from it.
+  const blank = createCertificateCanvas(template, templateImage, null, textSettings);
+  context.drawImage(blank.toCanvasElement(), 0, 0);
+  void blank.dispose();
+  const templatePixels = context.getImageData(0, 0, width, height);
+  // A PNG template stays lossless. A JPEG one is a photo that was already
+  // compressed; storing it as PNG would make it many times larger.
+  const isJpeg = file.type === "image/jpeg";
+  const templateData = isJpeg
+    ? page.toDataURL("image/jpeg", 0.95)
+    : await encodeOpaquePng(templatePixels);
+
+  return async (pdf: jsPDF, certificate: HTMLCanvasElement, index: number) => {
+    pdf.addImage(templateData, isJpeg ? "JPEG" : "PNG", 0, 0, width, height, "template");
+
+    context.drawImage(certificate, 0, 0);
+    const area = findChangedArea(
+      new Uint32Array(templatePixels.data.buffer),
+      new Uint32Array(context.getImageData(0, 0, width, height).data.buffer),
+      width,
+    );
+    if (!area) return;
+
+    const cutout = await encodeOpaquePng(
+      context.getImageData(area.x, area.y, area.width, area.height),
+    );
+    // jsPDF reuses images with the same alias, so every name needs its own.
+    pdf.addImage(cutout, "PNG", area.x, area.y, area.width, area.height, `name-${index}`);
+  };
+};
+
+const generatePNGZip = async (options: GenerateOptions): Promise<void> => {
+  const templateImage = await loadImageElement(options.template.url);
   const zip = new JSZip();
   const uniqueName = createUniqueNamer();
 
-  await renderAll(options, (dataURL, name) => {
-    zip.file(uniqueName(sanitizeFilename(name), "png"), dataURL.split(",")[1], {
-      base64: true,
-    });
+  await renderAll(options, templateImage, (certificate, name) => {
+    zip.file(
+      uniqueName(sanitizeFilename(name), "png"),
+      certificate.toDataURL("image/png").split(",")[1],
+      { base64: true },
+    );
   });
 
   saveAs(await zip.generateAsync({ type: "blob" }), "certificates.zip");
 };
 
-export const generatePDFZip = async (options: GenerateOptions): Promise<void> => {
+const generatePDFZip = async (options: GenerateOptions): Promise<void> => {
   const { template } = options;
+  const templateImage = await loadImageElement(template.url);
+  const writePage = await createPageWriter(options, templateImage);
   const zip = new JSZip();
   const uniqueName = createUniqueNamer();
 
-  await renderAll(options, (dataURL, name) => {
+  await renderAll(options, templateImage, async (certificate, name, index) => {
     const pdf = createPdf(template);
-    pdf.addImage(dataURL, "PNG", 0, 0, template.width, template.height);
+    await writePage(pdf, certificate, index);
     zip.file(uniqueName(sanitizeFilename(name), "pdf"), pdf.output("blob"));
   });
 
   saveAs(await zip.generateAsync({ type: "blob" }), "certificates.zip");
 };
 
-export const generateMultiPagePDF = async (options: GenerateOptions): Promise<void> => {
+const generateMultiPagePDF = async (options: GenerateOptions): Promise<void> => {
   const { template } = options;
+  const templateImage = await loadImageElement(template.url);
+  const writePage = await createPageWriter(options, templateImage);
   const pdf = createPdf(template);
 
-  await renderAll(options, (dataURL, _name, index) => {
+  await renderAll(options, templateImage, async (certificate, _name, index) => {
     if (index > 0) pdf.addPage();
-    pdf.addImage(dataURL, "PNG", 0, 0, template.width, template.height);
+    await writePage(pdf, certificate, index);
   });
 
-  pdf.save("certificates.pdf");
+  await pdf.save("certificates.pdf", { returnPromise: true });
 };
 
 export const generateCertificates = async (options: GenerateOptions): Promise<void> => {

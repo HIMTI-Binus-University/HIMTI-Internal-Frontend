@@ -67,7 +67,7 @@ const NameRows = ({ names }: { names: string[] }) => (
   <ol className="divide-y divide-border">
     {names.map((name, index) => (
       <li key={`${index}-${name}`} className="flex gap-3 px-4 py-2.5 text-sm">
-        <span className="w-6 shrink-0 text-right tabular-nums text-muted-foreground">
+        <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">
           {index + 1}.
         </span>
         <span className="min-w-0 break-words text-foreground">{name}</span>
@@ -265,7 +265,7 @@ const UploadPanel = ({
           <h3 id="names-heading" className="mb-2 text-sm font-medium text-foreground">
             Names ({list.length})
           </h3>
-          <div className="max-h-64 overflow-y-auto rounded-xl border border-border">
+          <div className="max-h-64 overflow-y-auto lg:max-h-52 rounded-xl border border-border">
             <NameRows names={list} />
           </div>
         </section>

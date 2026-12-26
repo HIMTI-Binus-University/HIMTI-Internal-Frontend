@@ -1,5 +1,7 @@
 import { useCertificateStore } from "../store";
+import { cn } from "@/lib/utils";
 import WizardFooter from "../components/WizardFooter";
+import { WORK_AREA_HEIGHT } from "../components/steps";
 import CanvasPreview from "./CanvasPreview";
 import SettingsPanel from "./SettingsPanel";
 
@@ -8,7 +10,7 @@ const PositionEditor = () => {
 
   return (
     <>
-      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5">
+      <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5", WORK_AREA_HEIGHT)}>
         <CanvasPreview />
         <SettingsPanel />
       </div>

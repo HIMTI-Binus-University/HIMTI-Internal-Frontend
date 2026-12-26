@@ -13,12 +13,12 @@ const SessionNotice = () => {
   return (
     <InlineNotice
       tone="info"
-      className="items-center py-1.5"
+      className="sm:items-center sm:py-1.5"
       action={
         <div className="flex items-center gap-1">
           <ConfirmDialog
             trigger={
-              <Button variant="ghost" size="sm" className="h-7 px-2">
+              <Button variant="ghost" size="sm" className="px-3 lg:h-8">
                 Start over
               </Button>
             }
@@ -27,7 +27,7 @@ const SessionNotice = () => {
             confirmLabel="Start over"
             onConfirm={() => void startOver()}
           />
-          <Button variant="ghost" size="sm" className="h-7 px-2" onClick={dismissRestored}>
+          <Button variant="ghost" size="sm" className="px-3 lg:h-8" onClick={dismissRestored}>
             Dismiss
           </Button>
         </div>
