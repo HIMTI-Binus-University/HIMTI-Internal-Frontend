@@ -2,7 +2,7 @@ import { crc32, inflateSync } from "node:zlib";
 import jsPDF from "jspdf";
 import { describe, expect, it } from "vitest";
 
-import { encodeOpaquePng } from "./opaquePng";
+import { encodeOpaquePng, storeOpaquePngs } from "./opaquePng";
 
 const WIDTH = 7;
 const HEIGHT = 5;
@@ -58,7 +58,7 @@ describe("encodeOpaquePng", () => {
 
   it("goes into a PDF as it is, without a transparency mask", async () => {
     const png = await encodeOpaquePng(image);
-    const pdf = new jsPDF({ compress: true });
+    const pdf = storeOpaquePngs(new jsPDF({ compress: true }));
     pdf.addImage(png, "PNG", 0, 0, WIDTH, HEIGHT, "sample");
     const output = pdf.output();
     expect(output).toContain(readChunks(png).IDAT.toString("latin1"));

@@ -1,3 +1,5 @@
+import type jsPDF from "jspdf";
+
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 const CHANNELS = 3;
 
@@ -75,7 +77,7 @@ const filterRows = ({ data, width, height }: ImageData) => {
 /**
  * Lossless RGB PNG of fully opaque pixels. Browsers export canvases with an
  * alpha channel, which jsPDF has to unpack and compress again in JavaScript for
- * every document. It stores a PNG without one as it is.
+ * every document. `storeOpaquePngs` lets it store these as they are.
  */
 export const encodeOpaquePng = async (image: ImageData): Promise<Uint8Array> => {
   const header = new Uint8Array(13);
@@ -95,3 +97,35 @@ export const encodeOpaquePng = async (image: ImageData): Promise<Uint8Array> => 
   ];
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 };
+
+interface PdfImageTools {
+  __addimage__: { arrayBufferToBinaryString: (bytes: Uint8Array) => string };
+}
+
+/**
+ * Makes a document store PNGs from `encodeOpaquePng` without unpacking them;
+ * jsPDF would compress each one again, which takes far longer than the rest of
+ * the page. PDF reads the same filtered, deflated rows as PNG. The document can
+ * no longer take any other PNG.
+ */
+export const storeOpaquePngs = (pdf: jsPDF): jsPDF =>
+  Object.assign(pdf, {
+    processPNG(this: PdfImageTools, png: Uint8Array, index: number, alias: string) {
+      // Signature (8), IHDR chunk (25), then the IDAT size (4), type (4) and data.
+      const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      const width = view.getUint32(16);
+      return {
+        alias,
+        index,
+        width,
+        height: view.getUint32(20),
+        data: this.__addimage__.arrayBufferToBinaryString(
+          png.subarray(41, 41 + view.getUint32(33)),
+        ),
+        filter: "FlateDecode",
+        decodeParameters: `/Predictor 15 /Colors ${CHANNELS} /BitsPerComponent 8 /Columns ${width}`,
+        colorSpace: "DeviceRGB",
+        bitsPerComponent: 8,
+      };
+    },
+  });
