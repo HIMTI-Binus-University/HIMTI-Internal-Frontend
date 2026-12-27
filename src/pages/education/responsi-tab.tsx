@@ -15,7 +15,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useGetCourseGroups, useGetResponsies } from "@/api/education/queries";
 import { RESPONSI_STATUS_META } from "@/components/education/responsi-status";
 import { ResponsiStatusBadge } from "@/components/education/ResponsiStatusBadge";
-import { Container } from "@/components/Utils";
+import { Container, ContainerHeader } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -248,21 +248,16 @@ const ResponsiTab = () => {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
-            Summaries
-          </h2>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground max-sm:hidden">
-            Create, edit, and manage Responsi and Study Club summaries.
-          </p>
-        </div>
-        {canCreate && (
+      <ContainerHeader
+        description="Create, edit, and manage Responsi and Study Club summaries."
+        actions={canCreate && (
           <Button size="sm" className="shrink-0 max-lg:h-11" asChild>
             <Link to={editorUrl("new")}><Plus /> Create summary</Link>
           </Button>
         )}
-      </div>
+      >
+        Summaries
+      </ContainerHeader>
 
       <EducationFilters
         className="sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto] min-[1600px]:grid-cols-[minmax(0,1fr)_140px_160px_150px_164px_144px_auto]"

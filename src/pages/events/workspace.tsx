@@ -131,36 +131,31 @@ export default function EventWorkspacePage() {
   return (
     <PageLayout
       icon={CalendarDays}
-      title="Event workspace"
+      title={event.name}
+      description={
+        <span className="flex items-center gap-2">
+          <MapPin aria-hidden="true" className="h-4 w-4 shrink-0" />
+          {event.locationName || "Location pending"}
+        </span>
+      }
+      badge={<StatusBadge status={event.status} />}
       breadcrumbs={["Tools", "Events", event.name]}
       backTo="/events"
+      actions={
+        canEditEvent && (
+          <Button variant="edit" asChild>
+            <Link to={`/events/${event.id}/edit`}>
+              <Edit3 />
+              Edit event
+            </Link>
+          </Button>
+        )
+      }
     >
-      <Card className="overflow-hidden">
-        <CardContent className="p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-bold">{event.name}</h1>
-                <StatusBadge status={event.status} />
-              </div>
-              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                <MapPin className="h-4 w-4" />
-                {event.locationName || "Location pending"}
-              </p>
-            </div>
-            {canEditEvent && (
-              <Button variant="edit" asChild>
-                <Link to={`/events/${event.id}/edit`}>
-                  <Edit3 />
-                  Edit event
-                </Link>
-              </Button>
-            )}
-          </div>
-        </CardContent>
+      <Card className="shrink-0 overflow-hidden">
         <nav
           aria-label="Event workspace sections"
-          className="overflow-x-auto border-t bg-muted/30"
+          className="overflow-x-auto"
         >
           <div className="flex min-w-max px-2">
             {visibleSections.map((item) => (

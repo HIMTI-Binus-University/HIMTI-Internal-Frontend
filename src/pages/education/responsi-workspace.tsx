@@ -22,7 +22,7 @@ import { useGetMe } from "@/api/auth/queries";
 import { ResponsiStatusBadge } from "@/components/education/ResponsiStatusBadge";
 import { ConfirmAction } from "@/components/events/ConfirmAction";
 import { backendMessage, useNotification } from "@/components/notification";
-import { Container } from "@/components/Utils";
+import { Container, PageHeader } from "@/components/Utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -289,20 +289,15 @@ const ResponsiWorkspace = ({
         unsaved={hasUnsavedChanges || Boolean(liveProvider && liveUnsynced)}
         allowLeave={allowLeave}
       />
-      <Container className="flex min-h-0 flex-1 flex-col p-0 lg:overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="line-clamp-2 break-words text-base font-semibold text-foreground lg:line-clamp-1">
-                {title || "Untitled summary"}
-              </h2>
-              <ResponsiStatusBadge status={status} />
-            </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {course} · {academicPeriod} · {examType}
-            </p>
-          </div>
-
+      <PageHeader
+        title={
+          <span className="line-clamp-2 lg:line-clamp-1">
+            {title || "Untitled summary"}
+          </span>
+        }
+        badge={<ResponsiStatusBadge status={status} />}
+        description={`${course} · ${academicPeriod} · ${examType}`}
+        actions={
           <div className="flex flex-wrap items-center gap-2 max-lg:w-full max-sm:grid max-sm:grid-cols-2 max-sm:[&>button:last-child:nth-child(odd)]:col-span-2 max-sm:[&>button]:h-11">
             {!isDraftId && (
               <Button
@@ -350,8 +345,9 @@ const ResponsiWorkspace = ({
               </Button>
             )}
           </div>
-        </div>
-
+        }
+      />
+      <Container className="flex min-h-0 flex-1 flex-col p-0 lg:overflow-hidden">
         <div className="grid min-h-0 grid-cols-1 flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:overflow-hidden">
           <section
             aria-labelledby="responsi-editor-heading"

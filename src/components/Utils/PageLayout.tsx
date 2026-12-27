@@ -7,8 +7,10 @@ import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { publicRoutes } from "@/config/routes";
 import { gsap, useGSAP } from "@/lib/motion";
 
+import PageHeader from "./PageHeader";
 import Sidebar from "./Sidebar";
 import "./sidebar.css";
+import { useDrawerSwipe } from "./useDrawerSwipe";
 
 const sidebarPreference = "himti-internal.sidebar-collapsed";
 const desktopQuery = "(min-width: 1024px)";
@@ -26,9 +28,16 @@ let hasLeftAPage = false;
 interface PageLayoutProps {
   icon: LucideIcon;
   title: string;
+  description?: ReactNode;
+  /** Status beside the title. */
+  badge?: ReactNode;
+  /** An avatar or similar, before the title. */
+  leading?: ReactNode;
   breadcrumbs?: string[];
   backTo?: string;
   actions?: ReactNode;
+  /** Off when the page places its own PageHeader. */
+  heading?: boolean;
   children: ReactNode;
   fullHeight?: boolean;
 }
@@ -36,9 +45,13 @@ interface PageLayoutProps {
 const PageLayout = ({
   icon: _Icon,
   title,
+  description,
+  badge,
+  leading,
   breadcrumbs: customBreadcrumbs,
   backTo,
   actions,
+  heading = true,
   children,
   fullHeight = false,
 }: PageLayoutProps) => {
@@ -55,11 +68,16 @@ const PageLayout = ({
   const navigationType = useNavigationType();
   const breadcrumbs =
     customBreadcrumbs ?? getBreadcrumbs(location.pathname, title);
-  const sectionGroup = findSection(location.pathname)?.group;
   const parentPath =
     getBreadcrumbParentPath(location.pathname) ??
     backTo ??
     getSectionPath(location.pathname);
+  // Phones name the page that Back leads to, when it is the one in the trail.
+  const parentPage = parentPath?.split("?")[0];
+  const parentLabel =
+    parentPage && findSection(parentPage)?.path === parentPage
+      ? breadcrumbs[breadcrumbs.length - 2]
+      : undefined;
 
   const layoutRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -88,6 +106,13 @@ const PageLayout = ({
   };
 
   const closeSidebar = () => setSidebarOpen(false);
+  useDrawerSwipe({
+    layoutRef,
+    mainRef,
+    enabled: !isDesktop,
+    isOpen: sidebarOpen,
+    onOpenChange: setSidebarOpen,
+  });
 
   useEffect(() => {
     if (!isDrawerOpen) return;
@@ -186,71 +211,82 @@ const PageLayout = ({
           fullHeight ? "lg:flex lg:min-h-0 lg:flex-col" : ""
         }`}
       >
-        <header className="page-top flex shrink-0 flex-wrap items-center justify-between gap-3 text-card-foreground lg:min-h-14 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:px-4 lg:py-2">
-          <div className="page-title-bar flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2">
-            <button
-              ref={mobileToggleRef}
-              type="button"
-              aria-label="Open navigation"
-              aria-controls={sidebarId}
-              aria-expanded={sidebarOpen}
-              className={`page-menu-button size-11 text-foreground lg:hidden ${barButtonClass}`}
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu aria-hidden="true" className="size-[22px] stroke-[1.75]" />
-            </button>
+        <div className="page-top flex shrink-0 items-center gap-1 text-card-foreground lg:min-h-14 lg:gap-2 lg:rounded-xl lg:border lg:border-border lg:bg-card lg:px-4 lg:py-2">
+          <button
+            type="button"
+            aria-label="Go back"
+            className={`page-back-button h-11 min-w-0 gap-1.5 text-sm font-semibold text-foreground disabled:pointer-events-none disabled:opacity-40 max-lg:disabled:hidden max-sm:pr-3 sm:w-11 sm:text-muted-foreground sm:hover:text-foreground lg:size-10 ${barButtonClass}`}
+            disabled={!parentPath}
+            onClick={() => parentPath && navigate(parentPath)}
+          >
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-5 shrink-0 stroke-[1.75]"
+            />
+            <span aria-hidden="true" className="truncate sm:hidden">
+              {parentLabel ?? "Back"}
+            </span>
+          </button>
 
-            <button
-              type="button"
-              aria-label="Go back"
-              className={`size-11 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40 max-lg:disabled:hidden lg:size-10 ${barButtonClass}`}
-              disabled={!parentPath}
-              onClick={() => parentPath && navigate(parentPath)}
-            >
-              <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.75]" />
-            </button>
+          {!parentPath && (
+            <div className="flex min-w-0 items-center gap-2.5 sm:hidden">
+              <img
+                src="/logo-himti.png"
+                alt=""
+                width={24}
+                height={28}
+                className="h-7 w-6 shrink-0 object-contain"
+              />
+              <span className="truncate text-sm font-semibold">
+                HIMTI Internal Tools
+              </span>
+            </div>
+          )}
 
-            <nav aria-label="Breadcrumb" className="min-w-0">
-              <ol className="flex min-w-0 items-center gap-1 text-sm leading-5 max-sm:flex-col max-sm:items-start max-sm:gap-0">
-                {breadcrumbs.map((crumb, index) => {
-                  const isCurrent = index === breadcrumbs.length - 1;
-                  // Phones stack the page under its parent, and leave out the
-                  // sidebar group because it is not a page.
-                  const isPhoneHidden =
-                    !isCurrent &&
-                    (index < breadcrumbs.length - 2 || crumb === sectionGroup);
+          <nav aria-label="Breadcrumb" className="min-w-0 max-sm:sr-only">
+            <ol className="flex min-w-0 items-center gap-1 text-sm leading-5">
+              {breadcrumbs.map((crumb, index) => {
+                const isCurrent = index === breadcrumbs.length - 1;
 
-                  return (
-                    <li
-                      key={`${crumb}-${index}`}
-                      className={`flex min-w-0 max-w-full items-center gap-1 ${
-                        isPhoneHidden ? "max-sm:hidden" : ""
+                return (
+                  <li
+                    key={`${crumb}-${index}`}
+                    className="flex min-w-0 max-w-full items-center gap-1"
+                  >
+                    {index > 0 && (
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 stroke-[1.75] text-muted-foreground/70"
+                      />
+                    )}
+                    <span
+                      aria-current={isCurrent ? "page" : undefined}
+                      className={`min-w-0 truncate ${
+                        isCurrent
+                          ? "font-semibold text-foreground"
+                          : "text-muted-foreground"
                       }`}
                     >
-                      {index > 0 && (
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="h-4 w-4 shrink-0 text-muted-foreground/70 stroke-[1.75] max-sm:hidden"
-                        />
-                      )}
-                      {isCurrent ? (
-                        <h1 className="min-w-0 font-semibold text-foreground max-sm:line-clamp-2 max-sm:text-base max-sm:leading-5 max-sm:[overflow-wrap:anywhere] sm:truncate">
-                          {crumb}
-                        </h1>
-                      ) : (
-                        <span className="min-w-0 truncate text-muted-foreground max-sm:text-xs">
-                          {crumb}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </nav>
-          </div>
+                      {crumb}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
 
-          {actions && <div className="page-actions shrink-0">{actions}</div>}
-        </header>
+          <button
+            ref={mobileToggleRef}
+            type="button"
+            aria-label="Open navigation"
+            aria-controls={sidebarId}
+            aria-expanded={sidebarOpen}
+            className={`page-menu-button ml-auto size-11 text-foreground lg:hidden ${barButtonClass}`}
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu aria-hidden="true" className="size-[22px] stroke-[1.75]" />
+          </button>
+        </div>
 
         <div
           ref={contentRef}
@@ -258,6 +294,15 @@ const PageLayout = ({
             fullHeight ? "lg:min-h-0 lg:flex-1" : ""
           }`}
         >
+          {heading && (
+            <PageHeader
+              title={title}
+              description={description}
+              badge={badge}
+              leading={leading}
+              actions={actions}
+            />
+          )}
           {children}
         </div>
       </main>

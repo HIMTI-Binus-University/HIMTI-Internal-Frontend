@@ -278,6 +278,7 @@ const PersonalLinksPage = ({
     <PageLayout
       icon={Link2}
       title="URL Shortener"
+      description="Create and manage links that belong to you."
       actions={
         <div className={workspaceActionsClass}>
           {workspaceSwitcher}
@@ -360,16 +361,12 @@ const PersonalLinksPage = ({
 
       {/* CARD URLs */}
       <Container>
-        <ContainerHeader className="mb-1">URL Shortener</ContainerHeader>
-        <p className="mb-5 text-sm text-muted-foreground">
-          Create and manage links that belong to you.
-        </p>
-        <div className="mb-4 text-base font-semibold [overflow-wrap:anywhere]">
+        <ContainerHeader className="mb-4 [overflow-wrap:anywhere]">
           {debouncedSearchQuery
             ? `Results for "${debouncedSearchQuery}"`
             : "Existing links"}
           {paginationMeta && ` (${totalRecords})`}
-        </div>
+        </ContainerHeader>
 
         <SearchField
           id="urlSearch"

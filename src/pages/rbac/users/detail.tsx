@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 
 import { useGetMe } from "@/api/auth/queries";
 import { useGetRoles, useGetUser } from "@/api/rbac/queries";
-import { Container, ErrorState, PageLayout } from "@/components/Utils";
+import { Container, ContainerHeader, ErrorState, PageLayout } from "@/components/Utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { backendMessage, useNotification } from "@/components/notification";
 import { Badge } from "@/components/ui/badge";
@@ -72,32 +72,28 @@ const DetailPage = () => {
   };
 
   return (
-    <PageLayout icon={UserRound} title={user.name} backTo="/rbac/users">
-      <Container>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <Avatar className="h-14 w-14 border border-semantic-info-border">
-              {user.image && <AvatarImage src={user.image} alt="" />}
-              <AvatarFallback className="bg-semantic-info-background font-semibold text-semantic-info">
-                {initials(user.name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0">
-              <h2 className="[overflow-wrap:anywhere] text-xl font-semibold text-foreground">
-                {user.name}
-              </h2>
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{user.email}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge variant={statusVariant(user.status)}>{formatEnum(user.status)}</Badge>
-            <Badge variant={user.registrationCompletedAt ? "success" : "warning"}>
-              {user.registrationCompletedAt ? "Registration complete" : "Registration incomplete"}
-            </Badge>
-          </div>
+    <PageLayout
+      icon={UserRound}
+      title={user.name}
+      description={user.email}
+      leading={
+        <Avatar className="h-14 w-14 border border-semantic-info-border">
+          {user.image && <AvatarImage src={user.image} alt="" />}
+          <AvatarFallback className="bg-semantic-info-background font-semibold text-semantic-info">
+            {initials(user.name)}
+          </AvatarFallback>
+        </Avatar>
+      }
+      badge={
+        <div className="flex flex-wrap gap-2">
+          <Badge variant={statusVariant(user.status)}>{formatEnum(user.status)}</Badge>
+          <Badge variant={user.registrationCompletedAt ? "success" : "warning"}>
+            {user.registrationCompletedAt ? "Registration complete" : "Registration incomplete"}
+          </Badge>
         </div>
-      </Container>
-
+      }
+      backTo="/rbac/users"
+    >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="min-w-0 space-y-6">
           <DetailSection title="Identity and contact">
@@ -152,7 +148,7 @@ const DetailPage = () => {
 
         <div className="min-w-0 space-y-6">
           <Container>
-            <h2 className="font-semibold">Roles</h2>
+            <ContainerHeader>Roles</ContainerHeader>
             {canManageRoles ? (
               roles.length ? (
                 <div className="mt-3 space-y-1">
@@ -200,7 +196,7 @@ const DetailPage = () => {
           </Container>
 
           <Container>
-            <h2 className="font-semibold">Permissions</h2>
+            <ContainerHeader>Permissions</ContainerHeader>
             {user.permissions.length ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 {user.permissions.map((permission) => (
@@ -217,7 +213,7 @@ const DetailPage = () => {
           </Container>
 
           <Container>
-            <h2 className="font-semibold">Metadata</h2>
+            <ContainerHeader>Metadata</ContainerHeader>
             <dl className="mt-3 space-y-4 text-sm">
               <Metadata label="User ID" value={user.id} mono />
               <Metadata label="Created" value={formatDate(user.createdAt)} />
@@ -244,7 +240,7 @@ const DetailSection = ({
   children: React.ReactNode;
 }) => (
   <Container>
-    <h2 className="font-semibold">{title}</h2>
+    <ContainerHeader>{title}</ContainerHeader>
     <dl className="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2">{children}</dl>
   </Container>
 );

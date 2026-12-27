@@ -14,7 +14,7 @@ import {
 } from "@/api/education/queries";
 import { ConfirmAction } from "@/components/events/ConfirmAction";
 import { backendMessage, useNotification } from "@/components/notification";
-import { Container } from "@/components/Utils";
+import { Container, ContainerHeader } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,15 +188,14 @@ const VideosTab = () => {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">Videos</h2>
-          <p className="mt-1 text-sm text-muted-foreground max-sm:hidden">
-            Manage session recordings and standalone tutor videos.
-          </p>
-        </div>
+      <ContainerHeader
+        description="Manage session recordings and standalone tutor videos."
+        actions={
         <Button type="button" className="shrink-0 max-sm:h-11" onClick={(event) => openEditor(null, event.currentTarget)}><Plus aria-hidden="true" /> Add video</Button>
-      </div>
+        }
+      >
+        Videos
+      </ContainerHeader>
 
       <EducationFilters
         className="sm:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)_auto]"

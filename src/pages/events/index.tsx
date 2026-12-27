@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import { useGetMe } from "@/api/auth/queries";
 import { useEventGroups } from "@/api/event-groups/queries";
 import { useGetEvents } from "@/api/events/queries";
-import { Container, PageLayout } from "@/components/Utils";
+import { Container, ContainerHeader, PageLayout } from "@/components/Utils";
 import { StatusBadge } from "@/components/events/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,6 +56,7 @@ export default function EventsPage() {
     <PageLayout
       icon={CalendarDays}
       title="Events"
+      description="Manage events, their registration, and the groups they belong to."
       actions={
         <div className="flex flex-wrap items-center justify-end gap-2">
           {canManageGroups && (
@@ -78,14 +79,13 @@ export default function EventsPage() {
       <Container>
         {canManageGroups && (
           <section className="mb-8" aria-labelledby="event-groups-heading">
-            <div className="mb-5">
-              <h2 id="event-groups-heading" className="text-lg font-semibold">
-                Event groups
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Organize related events under one shared identity.
-              </p>
-            </div>
+            <ContainerHeader
+              id="event-groups-heading"
+              className="mb-4"
+              description="Organize related events under one shared identity."
+            >
+              Event groups
+            </ContainerHeader>
             {groupsQuery.isLoading ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 Loading event groups...
@@ -136,17 +136,13 @@ export default function EventsPage() {
         )}
 
         <section aria-labelledby="registerable-events-heading">
-          <div className="mb-5">
-            <h2
-              id="registerable-events-heading"
-              className="text-lg font-semibold"
-            >
-              Registerable events
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Manage event details, schedules, lifecycle, and organizers.
-            </p>
-          </div>
+          <ContainerHeader
+            id="registerable-events-heading"
+            className="mb-4"
+            description="Manage event details, schedules, lifecycle, and organizers."
+          >
+            Registerable events
+          </ContainerHeader>
           <div className="relative mb-5">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input

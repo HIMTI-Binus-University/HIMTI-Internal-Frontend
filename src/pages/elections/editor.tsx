@@ -83,7 +83,7 @@ export default function ElectionEditorPage() {
       backTo={existing ? `/elections/${existing.id}` : "/elections"}
     >
       <form
-        className="mx-auto w-full max-w-3xl"
+        className="w-full max-w-3xl"
         onSubmit={submit}
         onChange={() => setError("")}
       >

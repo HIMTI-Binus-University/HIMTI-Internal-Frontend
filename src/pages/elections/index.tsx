@@ -18,6 +18,7 @@ export default function ElectionsPage() {
     <PageLayout
       icon={CalendarCheck}
       title="Elections"
+      description="Configure ballots and control the election lifecycle."
       actions={
         <Button asChild>
           <Link to="/elections/new">
@@ -28,10 +29,6 @@ export default function ElectionsPage() {
       }
     >
       <Container>
-        <h2 className="text-lg font-semibold">Elections</h2>
-        <p className="mb-5 mt-1 text-sm text-muted-foreground">
-          Configure ballots and control the election lifecycle.
-        </p>
         {query.isLoading ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             Loading elections...

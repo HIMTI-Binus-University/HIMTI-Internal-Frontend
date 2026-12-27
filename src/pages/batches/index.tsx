@@ -240,7 +240,8 @@ const BatchesPage = () => {
   return (
     <PageLayout
       icon={Layers3}
-       title="Batches"
+      title="Batch"
+      description="Manage academic periods and what pengurus see in each batch."
        actions={
         <Button size="sm" onClick={openCreatePeriod}>
           <Plus />
@@ -249,17 +250,11 @@ const BatchesPage = () => {
       }
     >
       <Container>
-        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-           <div>
-             <h2 className="text-lg font-semibold leading-7 tracking-tight text-foreground">
-               Academic periods
-             </h2>
-             <p className="mt-1 text-sm text-muted-foreground">
-               Choose the academic period you want to manage.
-             </p>
-           </div>
-          {selectedPeriod && (
-            <div className="flex flex-wrap gap-2">
+        <ContainerHeader
+          className="mb-5"
+          description="Choose the academic period you want to manage."
+          actions={selectedPeriod && (
+            <>
               <Button size="sm" variant="edit" onClick={openEditPeriod}>
                 <Pencil /> Edit
               </Button>
@@ -275,9 +270,11 @@ const BatchesPage = () => {
               >
                 <Trash2 /> Delete
               </Button>
-            </div>
+            </>
           )}
-        </div>
+        >
+          Academic periods
+        </ContainerHeader>
 
         <Label className="mb-2" htmlFor="period-selector">Academic period</Label>
         {periodsQuery.isLoading ? (
@@ -374,20 +371,18 @@ const BatchesPage = () => {
       </Container>
 
       <Container>
-        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-          <div>
-            <ContainerHeader className="mb-1">Batch resources</ContainerHeader>
-            <p className="text-sm text-muted-foreground">
-              Resources shown to pengurus in this batch.
-            </p>
-          </div>
-          {selectedPeriod && (
+        <ContainerHeader
+          className="mb-5"
+          description="Resources shown to pengurus in this batch."
+          actions={selectedPeriod && (
             <Button size="sm" onClick={() => openResourceDialog()}>
               <Plus />
               Add resource
             </Button>
           )}
-        </div>
+        >
+          Batch resources
+        </ContainerHeader>
 
         {!selectedPeriod ? (
           <EmptyState

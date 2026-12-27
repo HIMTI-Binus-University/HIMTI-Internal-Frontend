@@ -120,7 +120,7 @@ export function WorkspaceMembers({
     <section className="min-w-0 max-w-full rounded-xl border border-border bg-card p-5 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
+          <h2 className="flex items-center gap-2 text-lg font-semibold leading-7 tracking-tight">
             <Users className="h-4 w-4 text-primary" /> Members
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

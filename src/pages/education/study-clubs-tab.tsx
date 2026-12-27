@@ -19,7 +19,7 @@ import {
   useGetStudyClubs,
   useUpdateStudyClub,
 } from "@/api/study-clubs/queries";
-import { Container } from "@/components/Utils";
+import { Container, ContainerHeader } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -163,15 +163,9 @@ export default function StudyClubsTab() {
 
   return (
     <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
-            Schedules
-          </h2>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground max-sm:hidden">
-            Manage Study Club and Responsi schedules.
-          </p>
-        </div>
+      <ContainerHeader
+        description="Manage Study Club and Responsi schedules."
+        actions={
         <Button
           ref={createRef}
           size="sm"
@@ -189,7 +183,10 @@ export default function StudyClubsTab() {
           <Plus aria-hidden="true" />
           Create session
         </Button>
-      </div>
+        }
+      >
+        Schedules
+      </ContainerHeader>
       <p
         role="status"
         className={feedback ? "mt-3 text-sm text-primary" : "sr-only"}

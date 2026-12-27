@@ -62,7 +62,8 @@ export default function HimtiKitDashboardPage() {
   return (
     <PageLayout
       icon={FolderKanban}
-      title="HIMTI KIT Management"
+      title="HIMTI KIT"
+      description="Manage learning materials, software, TECHNO attendees, and the site's look."
     >
       <div ref={containerRef} className="space-y-6">
         {/* Two by two on phones, so every tab is visible */}

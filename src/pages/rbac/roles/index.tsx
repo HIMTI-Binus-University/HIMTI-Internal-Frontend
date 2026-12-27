@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { backendMessage, useNotification } from "@/components/notification";
-import { PageLayout, Container, ContainerHeader, EmptyState, ErrorState } from "@/components/Utils";
+import { PageLayout, Container, EmptyState, ErrorState } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -200,7 +200,8 @@ const RbacRolesPage = () => {
   return (
     <PageLayout
       icon={BadgeCheck}
-       title="Roles"
+      title="Roles"
+      description="Define reusable access groups for workspace members."
        actions={
         <Button
           size="sm"
@@ -215,12 +216,7 @@ const RbacRolesPage = () => {
       }
     >
         {/* Roles list */}
-        <Container>
-          <ContainerHeader className="mb-1">Roles</ContainerHeader>
-          <p className="mb-5 text-sm text-muted-foreground">
-            Define reusable access groups for workspace members.
-          </p>
-
+        <Container className="overflow-hidden">
           {isLoading && (
             <p className="text-sm text-muted-foreground">
               Loading roles...
@@ -244,7 +240,7 @@ const RbacRolesPage = () => {
           )}
 
           {roles.length > 0 && (
-          <div className="-mx-5 -mb-5 divide-y divide-border border-t border-border">
+          <div className="-m-5 divide-y divide-border">
             {roles.map((role) => (
             <div key={role.id} className="flex min-h-14 items-start justify-between sm:items-center gap-4 px-5 py-3 transition-colors hover:bg-muted/35">
                 <div className="flex flex-col gap-2 min-w-0">
