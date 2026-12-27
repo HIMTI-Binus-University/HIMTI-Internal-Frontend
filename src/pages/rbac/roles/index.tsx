@@ -210,7 +210,7 @@ const RbacRolesPage = () => {
           }}
         >
           <Plus />
-          <span className="max-sm:sr-only">Add role</span>
+          Add role
         </Button>
       }
     >

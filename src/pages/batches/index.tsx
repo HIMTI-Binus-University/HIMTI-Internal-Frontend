@@ -244,7 +244,7 @@ const BatchesPage = () => {
        actions={
         <Button size="sm" onClick={openCreatePeriod}>
           <Plus />
-          <span className="max-sm:sr-only">New period</span>
+          New period
         </Button>
       }
     >

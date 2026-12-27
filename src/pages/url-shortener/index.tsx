@@ -284,7 +284,7 @@ const PersonalLinksPage = ({
           <Button
             ref={createButtonRef}
             size="sm"
-            className="max-sm:flex-1"
+            className="max-sm:flex-none"
             onClick={() => setCreateOpen(true)}
           >
             <Plus />

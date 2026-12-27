@@ -140,7 +140,7 @@ const RbacPermissionsPage = () => {
           }}
         >
           <Plus />
-          <span className="max-sm:sr-only">Add permission</span>
+          Add permission
         </Button>
       }
     >

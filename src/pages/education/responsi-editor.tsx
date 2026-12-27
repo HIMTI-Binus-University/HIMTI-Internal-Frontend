@@ -445,7 +445,7 @@ export default function ResponsiEditor({
       <div
         role="group"
         aria-label="Formatting"
-        className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border bg-[color-mix(in_srgb,hsl(var(--muted))_40%,hsl(var(--card)))] px-2 py-1.5 max-lg:sticky max-lg:top-0 max-lg:z-10 max-sm:flex-nowrap max-sm:overflow-x-auto"
+        className="flex shrink-0 flex-wrap items-center gap-y-1 border-b border-border bg-[color-mix(in_srgb,hsl(var(--muted))_40%,hsl(var(--card)))] px-2 py-1.5 max-lg:sticky max-lg:top-[var(--page-bar-height)] max-lg:z-10 max-sm:flex-nowrap max-sm:overflow-x-auto"
       >
         <div className="flex items-center border-r border-border pr-1">
           <IconButton
