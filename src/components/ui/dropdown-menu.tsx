@@ -3,7 +3,6 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Check, ChevronRight, Circle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { gsap, useGSAP } from "@/lib/motion"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 
@@ -43,27 +42,11 @@ const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
 >(({ className, ...props }, ref) => {
-  const contentRef = React.useRef<React.ElementRef<typeof DropdownMenuPrimitive.SubContent>>(null)
-  React.useImperativeHandle(ref, () => contentRef.current as React.ElementRef<typeof DropdownMenuPrimitive.SubContent>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(contentRef.current, {
-        autoAlpha: 0,
-        y: 6,
-        duration: 0.18,
-        ease: "power3.out",
-        clearProps: "transform,opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: contentRef })
-
   return (
     <DropdownMenuPrimitive.SubContent
-      ref={contentRef}
+      ref={ref}
       className={cn(
-        "z-50 min-w-[8rem] origin-[--radix-dropdown-menu-content-transform-origin] overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md",
+        "motion-popover z-50 min-w-[8rem] origin-[--radix-dropdown-menu-content-transform-origin] overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md",
         className
       )}
       {...props}
@@ -77,29 +60,13 @@ const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
 >(({ className, sideOffset = 4, ...props }, ref) => {
-  const contentRef = React.useRef<React.ElementRef<typeof DropdownMenuPrimitive.Content>>(null)
-  React.useImperativeHandle(ref, () => contentRef.current as React.ElementRef<typeof DropdownMenuPrimitive.Content>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(contentRef.current, {
-        autoAlpha: 0,
-        y: 6,
-        duration: 0.18,
-        ease: "power3.out",
-        clearProps: "transform,opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: contentRef })
-
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
-        ref={contentRef}
+        ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] origin-[--radix-dropdown-menu-content-transform-origin] overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md",
+          "motion-popover z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] origin-[--radix-dropdown-menu-content-transform-origin] overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md",
           className
         )}
         {...props}

@@ -364,7 +364,7 @@ const SidebarTooltip = ({ label, disabled, children }: SidebarTooltipProps) => (
     {children}
     <Tooltip.Portal>
       <Tooltip.Positioner side="right" sideOffset={22} className="z-50">
-        <Tooltip.Popup className="rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-md">
+        <Tooltip.Popup className="motion-popover origin-[var(--transform-origin)] rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-md">
           {label}
         </Tooltip.Popup>
       </Tooltip.Positioner>

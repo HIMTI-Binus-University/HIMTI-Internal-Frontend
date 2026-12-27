@@ -5,10 +5,10 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 import { type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
+import { useStableChildren, withPresence } from "@/components/ui/presence"
 import { buttonVariants } from "@/components/ui/button-variants"
-import { gsap, useGSAP } from "@/lib/motion"
 
-const AlertDialog = AlertDialogPrimitive.Root
+const AlertDialog = withPresence(AlertDialogPrimitive.Root)
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger
 
@@ -18,26 +18,11 @@ const AlertDialogOverlay = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => {
-  const overlayRef = React.useRef<React.ElementRef<typeof AlertDialogPrimitive.Overlay>>(null)
-  React.useImperativeHandle(ref, () => overlayRef.current as React.ElementRef<typeof AlertDialogPrimitive.Overlay>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(overlayRef.current, {
-        autoAlpha: 0,
-        duration: 0.18,
-        ease: "power2.out",
-        clearProps: "opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: overlayRef })
-
   return (
     <AlertDialogPrimitive.Overlay
-      className={cn("fixed inset-0 z-50 bg-slate-950/55", className)}
+      className={cn("motion-overlay fixed inset-0 z-50 bg-slate-950/55", className)}
       {...props}
-      ref={overlayRef}
+      ref={ref}
     />
   )
 })
@@ -46,34 +31,21 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => {
-  const contentRef = React.useRef<React.ElementRef<typeof AlertDialogPrimitive.Content>>(null)
-  React.useImperativeHandle(ref, () => contentRef.current as React.ElementRef<typeof AlertDialogPrimitive.Content>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(contentRef.current, {
-        autoAlpha: 0,
-        y: 8,
-        duration: 0.2,
-        ease: "power3.out",
-        clearProps: "transform,opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: contentRef })
-
+>(({ className, children, ...props }, ref) => {
+  const stableChildren = useStableChildren(children)
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
-        ref={contentRef}
+        ref={ref}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain [translate:-50%_-50%] gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-md",
+          "motion-dialog fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain [translate:-50%_-50%] gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-md",
           className
         )}
         {...props}
-      />
+      >
+        {stableChildren}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 })

@@ -5,7 +5,6 @@ import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { Pipette } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { gsap, useGSAP } from "@/lib/motion"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -26,30 +25,13 @@ const ColorPickerPopover = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(({ className, ...props }, ref) => {
-  const popoverRef = React.useRef<React.ElementRef<typeof PopoverPrimitive.Content>>(null)
-  React.useImperativeHandle(ref, () => popoverRef.current as React.ElementRef<typeof PopoverPrimitive.Content>)
-  
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(popoverRef.current, {
-        autoAlpha: 0,
-        y: 6,
-        duration: 0.18,
-        ease: "power3.out",
-        clearProps: "transform,opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: popoverRef })
-
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
-        ref={popoverRef}
+        ref={ref}
         sideOffset={6}
         className={cn(
-          "z-50 w-64 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-md outline-none",
+          "motion-popover z-50 w-64 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-md outline-none",
           className
         )}
         {...props}
