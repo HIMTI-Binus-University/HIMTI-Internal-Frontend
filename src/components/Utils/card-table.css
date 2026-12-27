@@ -1,0 +1,178 @@
+/* A table that shows each row as a card when its columns do not fit.
+   Cells say what they are with data-cell: title, field, status or actions.
+   Fields show their data-label, since the column headers are gone. */
+.card-table {
+  container-type: inline-size;
+}
+
+.card-table-only {
+  display: none;
+}
+
+@container (max-width: 859px) {
+  .card-table > [role="region"] {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .card-table table {
+    display: block;
+    min-width: 0;
+  }
+
+  /* A table outside a scrolling region sits flush in its container. */
+  .card-table > table {
+    padding: 0 1rem 1rem;
+  }
+
+  .card-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .card-table tbody {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .card-table tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem 1rem;
+    align-items: start;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.75rem;
+    background: hsl(var(--card));
+    padding: 1rem;
+    transition: border-color 150ms;
+  }
+
+  .card-table tbody > tr:hover {
+    border-color: hsl(var(--primary) / 35%);
+    background: hsl(var(--card));
+  }
+
+  .card-table tbody > tr > :is(td, th) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+  }
+
+  .card-table tbody [data-cell="title"] {
+    grid-column: 1 / -1;
+  }
+
+  .card-table tbody [data-label]::before {
+    display: block;
+    margin-bottom: 0.125rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1rem;
+    content: attr(data-label);
+  }
+
+  .card-table tbody [data-cell="field"] {
+    color: hsl(var(--foreground));
+    overflow-wrap: anywhere;
+  }
+
+  .card-table-wide {
+    display: none;
+  }
+
+  .card-table-only {
+    display: block;
+  }
+
+  .card-table-state {
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.75rem;
+    background: hsl(var(--card));
+  }
+}
+
+/* Phones: status and actions share a last line under a divider. */
+@container (max-width: 619px) {
+  .card-table:not(.card-table-compact) tbody > tr::after {
+    grid-column: 1 / -1;
+    order: 1;
+    height: 1px;
+    background: hsl(var(--border));
+    content: "";
+  }
+
+  .card-table:not(.card-table-compact)
+    tbody
+    > tr
+    > :is([data-cell="status"], [data-cell="actions"]) {
+    order: 2;
+    align-self: center;
+  }
+
+  .card-table tbody [data-cell="actions"] {
+    justify-self: end;
+  }
+
+  .card-table-compact tbody [data-cell="title"] {
+    padding-right: 3rem;
+  }
+
+  .card-table-compact tbody [data-cell="actions"] {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
+/* Medium: the title, status and actions share the first line and every field
+   fits on the second. */
+@container (min-width: 620px) and (max-width: 859px) {
+  .card-table tbody > tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) auto;
+    column-gap: 0.75rem;
+  }
+
+  .card-table tbody [data-cell="title"] {
+    grid-area: 1 / 1 / auto / 10;
+    align-self: center;
+  }
+
+  .card-table tbody [data-cell="status"] {
+    grid-area: 1 / 10 / auto / 13;
+    align-self: center;
+    justify-self: end;
+  }
+
+  .card-table tbody [data-cell="actions"] {
+    grid-area: 1 / 13;
+    align-self: center;
+  }
+
+  .card-table tbody [data-cell="field"] {
+    grid-column: span var(--card-field-span, 4);
+  }
+
+  .card-table-compact tbody [data-cell="title"] {
+    grid-column-end: 13;
+  }
+
+  .card-table > table {
+    padding: 0 1.25rem 1.25rem;
+  }
+}
+
+/* Plain tables that are not in a scrolling region of their own. */
+@container (min-width: 860px) {
+  .card-table-divided > tr:not(:last-child) {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+}

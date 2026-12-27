@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
 
+import { DialogPresence } from "@/components/ui/presence";
 import {
   PageLayout,
   Container,
@@ -46,7 +47,6 @@ import qrcode from "qrcode";
 import qrLogoUrl from "@/components/assets/qrlogo.png";
 import { ConfirmDialog } from "./confirm-dialog";
 import {
-  paginationClass,
   scrollableDialog,
   workspaceActionsClass,
 } from "./layout-classes";
@@ -294,70 +294,74 @@ const PersonalLinksPage = ({
         </div>
       }
     >
-      {createOpen && (
-        <LinkFormDialog
-          title="Create link"
-          description="Choose the destination and the short code people will use."
-          submitLabel="Create link"
-          onSubmit={async (values) => {
-            const created = await createUrl.mutateAsync(values);
-            setCurrentPage(1);
-            setCreatedLink(created);
-          }}
-          onClose={() => setCreateOpen(false)}
-        />
-      )}
+      <DialogPresence>
+        {createOpen && (
+          <LinkFormDialog
+            title="Create link"
+            description="Choose the destination and the short code people will use."
+            submitLabel="Create link"
+            onSubmit={async (values) => {
+              const created = await createUrl.mutateAsync(values);
+              setCurrentPage(1);
+              setCreatedLink(created);
+            }}
+            onClose={() => setCreateOpen(false)}
+          />
+        )}
+      </DialogPresence>
 
       {/* LINK CREATION CONFIRMATION DIALOG */}
-      {createdLink && (
-        <Dialog open onOpenChange={(open) => !open && setCreatedLink(null)}>
-          <DialogContent
-            {...createdFocus}
-            className={`${scrollableDialog} sm:max-w-[480px]`}
-          >
-            <DialogHeader>
-              <DialogTitle>Link created</DialogTitle>
-            </DialogHeader>
+      <DialogPresence>
+        {createdLink && (
+          <Dialog open onOpenChange={(open) => !open && setCreatedLink(null)}>
+            <DialogContent
+              {...createdFocus}
+              className={`${scrollableDialog} sm:max-w-[480px]`}
+            >
+              <DialogHeader>
+                <DialogTitle>Link created</DialogTitle>
+              </DialogHeader>
 
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/35 p-4">
-              <div className="flex flex-row items-center justify-start gap-4 min-w-0">
-                <p className="min-w-0 flex-1 break-all text-base font-semibold">
-                  {createdShortUrl}
-                </p>
-                <IconButton
-                  label={
-                    copiedUrl === createdShortUrl
-                      ? "Link copied"
-                      : "Copy short link"
-                  }
-                  tone="primary"
-                  onClick={() => copy(createdShortUrl)}
-                >
-                  {copiedUrl === createdShortUrl ? <Check /> : <Copy />}
-                </IconButton>
-              </div>
+              <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/35 p-4">
+                <div className="flex flex-row items-center justify-start gap-4 min-w-0">
+                  <p className="min-w-0 flex-1 break-all text-base font-semibold">
+                    {createdShortUrl}
+                  </p>
+                  <IconButton
+                    label={
+                      copiedUrl === createdShortUrl
+                        ? "Link copied"
+                        : "Copy short link"
+                    }
+                    tone="primary"
+                    onClick={() => copy(createdShortUrl)}
+                  >
+                    {copiedUrl === createdShortUrl ? <Check /> : <Copy />}
+                  </IconButton>
+                </div>
 
-              <div className="flex min-w-0 items-center gap-2 text-sm">
-                <ArrowRight className="h-[18px] w-[18px] shrink-0 stroke-[1.75]" />
-                <span className="break-all min-w-0">
-                  {createdLink.originalUrl}
-                </span>
-              </div>
+                <div className="flex min-w-0 items-center gap-2 text-sm">
+                  <ArrowRight className="h-[18px] w-[18px] shrink-0 stroke-[1.75]" />
+                  <span className="break-all min-w-0">
+                    {createdLink.originalUrl}
+                  </span>
+                </div>
 
-              <div className="mt-2 flex items-center gap-6 text-xs text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <CalendarDays className="h-4 w-4 stroke-[1.75]" />
-                  <CreatedAt value={createdLink.createdAt} />
+                <div className="mt-2 flex items-center gap-6 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1">
+                    <CalendarDays className="h-4 w-4 stroke-[1.75]" />
+                    <CreatedAt value={createdLink.createdAt} />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <DialogFooter>
-              <Button onClick={() => setCreatedLink(null)}>Done</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+              <DialogFooter>
+                <Button onClick={() => setCreatedLink(null)}>Done</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+      </DialogPresence>
 
       {/* CARD URLs */}
       <Container>
@@ -476,7 +480,7 @@ const PersonalLinksPage = ({
             })}
 
             {totalPages > 1 && (
-              <div className={paginationClass}>
+              <div className="-mx-5 border-t border-border px-5 pt-4">
                 <PaginationFooter
                   label={`Showing ${pageStart}-${pageEnd} of ${totalRecords} links`}
                   page={paginationMeta?.page ?? currentPage}
@@ -489,23 +493,25 @@ const PersonalLinksPage = ({
         )}
       </Container>
 
-      {editing && (
-        <LinkFormDialog
-          title="Edit link"
-          description="Changes apply to everyone who opens this short link."
-          submitLabel="Save changes"
-          initial={editing}
-          onSubmit={async (values) => {
-            await updateUrl.mutateAsync({
-              id: editing.id,
-              ...values,
-              expiresAt: editing.expiresAt,
-            });
-            notify("Link updated.");
-          }}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      <DialogPresence>
+        {editing && (
+          <LinkFormDialog
+            title="Edit link"
+            description="Changes apply to everyone who opens this short link."
+            submitLabel="Save changes"
+            initial={editing}
+            onSubmit={async (values) => {
+              await updateUrl.mutateAsync({
+                id: editing.id,
+                ...values,
+                expiresAt: editing.expiresAt,
+              });
+              notify("Link updated.");
+            }}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </DialogPresence>
 
       {/* QR CODE DIALOG, IMPORTANT */}
       <QRCodeDialog url={qrUrl} onClose={() => setQrUrl(null)} />

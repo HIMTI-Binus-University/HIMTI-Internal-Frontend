@@ -25,6 +25,7 @@ import {
 } from "@/api/link-workspaces/queries";
 import { useGetMe } from "@/api/auth/queries";
 import { useGetUrlList } from "@/api/url-shortener/queries";
+import { DialogPresence } from "@/components/ui/presence";
 import {
   Container,
   EmptyState,
@@ -63,7 +64,6 @@ import { formatUrlCreatedAt, linkErrorMessage } from "@/utils/url-shortener";
 import { QRCodeDialog } from ".";
 import { ConfirmDialog } from "./confirm-dialog";
 import {
-  paginationClass,
   scrollableDialog,
   workspaceActionsClass,
 } from "./layout-classes";
@@ -334,7 +334,7 @@ export function WorkspaceLinksView({
                     );
                   })}
                   {totalPages > 1 && (
-                    <div className={paginationClass}>
+                    <div className="-mx-5 border-t border-border px-5 pt-4">
                       <PaginationFooter
                         label={`Page ${page} of ${totalPages}`}
                         page={page}
@@ -358,39 +358,45 @@ export function WorkspaceLinksView({
         </div>
       )}
 
-      {formOpen && (
-        <LinkFormDialog
-          title={editing ? "Edit shared link" : "Create shared link"}
-          description="This link is available to everyone in the workspace."
-          submitLabel={editing ? "Save changes" : "Create link"}
-          initial={editing?.url}
-          onSubmit={async (values) => {
-            if (editing) {
-              await updateLink.mutateAsync({ id: editing.id, ...values });
-              notify("Link updated.");
-            } else {
-              await createLink.mutateAsync(values);
-              notify("Link created.");
-            }
-          }}
-          onClose={() => {
-            setFormOpen(false);
-            setEditing(null);
-          }}
-        />
-      )}
-      {current && workspaceFormOpen && (
-        <WorkspaceFormDialog
-          workspace={current}
-          onClose={() => setWorkspaceFormOpen(false)}
-        />
-      )}
-      {attachOpen && (
-        <AttachLinkDialog
-          workspaceId={workspaceId}
-          onClose={() => setAttachOpen(false)}
-        />
-      )}
+      <DialogPresence>
+        {formOpen && (
+          <LinkFormDialog
+            title={editing ? "Edit shared link" : "Create shared link"}
+            description="This link is available to everyone in the workspace."
+            submitLabel={editing ? "Save changes" : "Create link"}
+            initial={editing?.url}
+            onSubmit={async (values) => {
+              if (editing) {
+                await updateLink.mutateAsync({ id: editing.id, ...values });
+                notify("Link updated.");
+              } else {
+                await createLink.mutateAsync(values);
+                notify("Link created.");
+              }
+            }}
+            onClose={() => {
+              setFormOpen(false);
+              setEditing(null);
+            }}
+          />
+        )}
+      </DialogPresence>
+      <DialogPresence>
+        {current && workspaceFormOpen && (
+          <WorkspaceFormDialog
+            workspace={current}
+            onClose={() => setWorkspaceFormOpen(false)}
+          />
+        )}
+      </DialogPresence>
+      <DialogPresence>
+        {attachOpen && (
+          <AttachLinkDialog
+            workspaceId={workspaceId}
+            onClose={() => setAttachOpen(false)}
+          />
+        )}
+      </DialogPresence>
       <QRCodeDialog url={qrUrl} onClose={() => setQrUrl(null)} />
       <ConfirmDialog
         open={archiveOpen}

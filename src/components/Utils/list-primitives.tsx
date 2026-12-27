@@ -1,6 +1,4 @@
 import {
-  ChevronsLeft,
-  ChevronsRight,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -106,79 +104,93 @@ type PaginationFooterProps = {
   onPageChange: (page: number) => void;
 };
 
+/** Seven slots at most, so the arrows stay put while paging. */
+const getPageSlots = (page: number, totalPages: number) => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  const start = Math.min(Math.max(page - 1, 3), totalPages - 4);
+  const middle = [start, start + 1, start + 2];
+  return [
+    1,
+    page <= 4 ? 2 : null,
+    ...middle,
+    page >= totalPages - 3 ? totalPages - 1 : null,
+    totalPages,
+  ];
+};
+
+const pageArrowClass =
+  "h-10 border-border bg-card px-3 text-foreground sm:size-9 sm:px-0";
+
 const PaginationFooter = ({
   label,
   page,
   totalPages,
   onPageChange,
-}: PaginationFooterProps) => {
-  const pages = Array.from(
-    new Set([
-      1,
-      ...Array.from({ length: 5 }, (_, index) => page - 2 + index),
-      totalPages,
-    ]),
-  ).filter((value) => value >= 1 && value <= totalPages);
-
-  return (
-    <nav aria-label="Pagination" className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <div className="flex items-center gap-1.5" aria-label={`Page ${page} of ${totalPages}`}>
+}: PaginationFooterProps) => (
+  <nav
+    aria-label="Pagination"
+    className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <p className="text-sm text-muted-foreground max-sm:text-center">{label}</p>
+    {totalPages > 1 && (
+      <div className="flex items-center justify-between gap-1 sm:justify-end">
         <Button
-          aria-label="First page"
-          variant="secondary"
-          size="icon"
-          disabled={page <= 1}
-          onClick={() => onPageChange(1)}
-        >
-          <ChevronsLeft aria-hidden="true" className="h-4 w-4" />
-        </Button>
-        <Button
+          type="button"
           aria-label="Previous page"
-          variant="secondary"
-          size="icon"
+          variant="outline"
+          className={pageArrowClass}
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+          <ChevronLeft aria-hidden="true" />
+          <span className="sm:hidden">Previous</span>
         </Button>
-        {pages.map((pageNumber, index) => (
-          <span key={pageNumber} className="flex items-center">
-            {index > 0 && pages[index - 1] !== pageNumber - 1 && (
-              <span aria-hidden="true" className="px-1 text-muted-foreground">…</span>
-            )}
-            <Button
-              aria-current={pageNumber === page ? "page" : undefined}
-              aria-label={`Page ${pageNumber}`}
-              variant={pageNumber === page ? "default" : "secondary"}
-              size="icon"
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </Button>
-          </span>
-        ))}
+        <span className="text-sm font-medium tabular-nums sm:hidden">
+          Page {page} of {totalPages}
+        </span>
+        <div className="flex items-center gap-1 px-1 max-sm:hidden">
+          {getPageSlots(page, totalPages).map((pageNumber, index) =>
+            pageNumber === null ? (
+              <span
+                key={`gap-${index}`}
+                aria-hidden="true"
+                className="w-9 text-center text-muted-foreground"
+              >
+                …
+              </span>
+            ) : (
+              <Button
+                key={pageNumber}
+                type="button"
+                aria-current={pageNumber === page ? "page" : undefined}
+                aria-label={`Page ${pageNumber}`}
+                variant={pageNumber === page ? "default" : "ghost"}
+                className={`h-9 min-w-9 px-2 tabular-nums ${
+                  pageNumber === page ? "" : "text-muted-foreground"
+                }`}
+                onClick={() => onPageChange(pageNumber)}
+              >
+                {pageNumber}
+              </Button>
+            ),
+          )}
+        </div>
         <Button
+          type="button"
           aria-label="Next page"
-          variant="secondary"
-          size="icon"
+          variant="outline"
+          className={pageArrowClass}
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >
-          <ChevronRight aria-hidden="true" className="h-4 w-4" />
-        </Button>
-        <Button
-          aria-label="Last page"
-          variant="secondary"
-          size="icon"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(totalPages)}
-        >
-          <ChevronsRight aria-hidden="true" className="h-4 w-4" />
+          <span className="sm:hidden">Next</span>
+          <ChevronRight aria-hidden="true" />
         </Button>
       </div>
-    </nav>
-  );
-};
+    )}
+  </nav>
+);
 
 export { EmptyState, ErrorState, PaginationFooter, SearchField };
