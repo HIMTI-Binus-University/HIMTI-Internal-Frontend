@@ -393,6 +393,7 @@ describe("EducationPage", () => {
   it("filters summary type before pagination and resets all filters with the icon button", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     await selectEducationOption("Filter by summary type", "Study Club");
     expect(mockResponsiQueries).toHaveBeenLastCalledWith(
       expect.objectContaining({ summaryType: "Study Club", page: 1 }),
@@ -416,6 +417,7 @@ describe("EducationPage", () => {
 
   it("preselects the filtered type for new summaries and sends type on create and edit", async () => {
     renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     await selectEducationOption("Filter by summary type", "Study Club");
     fireEvent.click(screen.getByRole("link", { name: "Create summary" }));
     expect(
@@ -707,6 +709,7 @@ describe("EducationPage", () => {
 
   it("offers academic years that existing summaries already use", async () => {
     renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Filter by academic period" }));
     expect(await screen.findByRole("option", { name: "2021/2022" })).toBeInTheDocument();
   });

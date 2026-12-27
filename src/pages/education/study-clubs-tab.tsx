@@ -3,8 +3,6 @@ import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   MapPin,
   Pencil,
@@ -19,7 +17,8 @@ import {
   useGetStudyClubs,
   useUpdateStudyClub,
 } from "@/api/study-clubs/queries";
-import { Container, ContainerHeader } from "@/components/Utils";
+import { DialogPresence } from "@/components/ui/presence";
+import { Container, ContainerHeader, FilterField, PaginationFooter } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -194,13 +193,12 @@ export default function StudyClubsTab() {
         {feedback}
       </p>
       <EducationFilters
-        className="sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_176px_200px_auto]"
         activeCount={
           [courseFilter !== "all", type !== "all", period !== "upcoming"].filter(Boolean).length
         }
         onReset={reset}
         search={
-        <div className="relative sm:col-span-full xl:col-span-1">
+        <div className="relative">
           <label className="sr-only" htmlFor="session-search">
             Search sessions
           </label>
@@ -221,77 +219,84 @@ export default function StudyClubsTab() {
         </div>
         }
       >
-        <Select
-          items={courseItems}
-          value={courseFilter}
-          onValueChange={(value) => {
-            const next = new URLSearchParams(params);
-            if (!value || value === "all") next.delete("course");
-            else next.set("course", value);
-            setParams(next, { replace: true });
-            setPage(1);
-          }}
-        >
-          <SelectTrigger aria-label="Filter by course" className="h-11 lg:h-10">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {courseItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          items={typeItems}
-          value={type}
-          onValueChange={(value) => {
-            setType(
-              value === "Study Club" || value === "Responsi" ? value : "all",
-            );
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            aria-label="Filter by session type"
-            className="h-11 lg:h-10"
+        <FilterField label="Course">
+          <Select
+            items={courseItems}
+            value={courseFilter}
+            onValueChange={(value) => {
+              const next = new URLSearchParams(params);
+              if (!value || value === "all") next.delete("course");
+              else next.set("course", value);
+              setParams(next, { replace: true });
+              setPage(1);
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {typeItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          items={scheduleItems}
-          value={period}
-          onValueChange={(value) => {
-            setPeriod(value === "past" || value === "all" ? value : "upcoming");
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            aria-label="Filter by schedule"
-            className="h-11 lg:h-10"
+            <SelectTrigger aria-label="Filter by course" className="h-11 lg:h-10">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {courseItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="Session type">
+          <Select
+            items={typeItems}
+            value={type}
+            onValueChange={(value) => {
+              setType(
+                value === "Study Club" || value === "Responsi" ? value : "all",
+              );
+              setPage(1);
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {scheduleItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              aria-label="Filter by session type"
+              className="h-11 lg:h-10"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {typeItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="Schedule">
+          <Select
+            items={scheduleItems}
+            value={period}
+            onValueChange={(value) => {
+              setPeriod(value === "past" || value === "all" ? value : "upcoming");
+              setPage(1);
+            }}
+          >
+            <SelectTrigger
+              aria-label="Filter by schedule"
+              className="h-11 lg:h-10"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {scheduleItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
       </EducationFilters>
       <EducationTable
         caption="Study Club and Responsi sessions. All schedule times are in WIB."
+        cardFields={3}
         columns={["Session", "Course", "Schedule (WIB)", "Location", "Status", "Actions"]}
         state={loading ? (
           <p role="status">Loading courses and sessions...</p>
@@ -346,7 +351,7 @@ export default function StudyClubsTab() {
                 const status = sessionStatus(session, now);
                 return (
                   <tr key={session.id}>
-                    <td className="min-w-64">
+                    <td data-cell="title" className="min-w-64">
                       <div className="flex items-center gap-3">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-semantic-info-background text-primary">
                           <CalendarDays aria-hidden="true" className="size-4" />
@@ -366,10 +371,10 @@ export default function StudyClubsTab() {
                         </div>
                       </div>
                     </td>
-                    <td className="min-w-40 text-muted-foreground">
+                    <td data-cell="field" data-label="Course" className="min-w-40 text-muted-foreground">
                       <span className="break-words">{session.course}</span>
                     </td>
-                    <td className="whitespace-nowrap tabular-nums">
+                    <td data-cell="field" data-label="Schedule" className="whitespace-nowrap tabular-nums">
                       <span className="block">
                         {formatSessionDate(session.startsAt)}
                       </span>
@@ -384,7 +389,7 @@ export default function StudyClubsTab() {
                         </span>
                       )}
                     </td>
-                    <td className="min-w-40 text-muted-foreground">
+                    <td data-cell="field" data-label="Location" className="min-w-40 text-muted-foreground">
                       <span className="flex items-start gap-1.5">
                         <MapPin
                           aria-hidden="true"
@@ -400,22 +405,24 @@ export default function StudyClubsTab() {
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td data-cell="status">
                       <span
                         className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ${status === "Past" ? "bg-muted text-muted-foreground" : "bg-semantic-info-background text-primary"}`}
                       >
                         {status}
                       </span>
                     </td>
-                    <td>
+                    <td data-cell="actions">
                       <div className="flex gap-2">
                         <EducationTableAction
+                          variant="secondary"
                           aria-label={`Preview ${session.title}`}
                           onClick={() => setPanel({ session, preview: true })}
                         >
                           <Eye aria-hidden="true" />
                         </EducationTableAction>
                         <EducationTableAction
+                          variant="edit"
                           aria-label={`Edit ${session.title}`}
                           onClick={() => setPanel({ session, preview: false })}
                         >
@@ -428,58 +435,30 @@ export default function StudyClubsTab() {
               })}
       </EducationTable>
       {total > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">
-              Showing {(currentPage - 1) * PAGE_SIZE + 1}-
-              {Math.min(currentPage * PAGE_SIZE, total)} of {total} sessions
-            </p>
-          </div>
-          <nav
-            aria-label="Schedules pagination"
-            className="flex items-center gap-2"
-          >
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label="Previous sessions page"
-              disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <span className="text-sm tabular-nums">
-              {currentPage} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label="Next sessions page"
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </nav>
-        </div>
-      )}
-
-      {panel && (
-        <StudyClubPanel
-          key={`${panel.session?.id ?? "new"}-${panel.preview}`}
-          session={panel.session}
-          preview={panel.preview}
-          courses={courses.filter((course) => course.status === "ACTIVE")}
-          initialCourse={
-            courses.find((course) => course.name === courseFilter)?.id ?? ""
-          }
-          onClose={closePanel}
-          onEdit={() => setPanel({ ...panel, preview: false })}
-          onSave={save}
+        <PaginationFooter
+          label={`Showing ${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, total)} of ${total} sessions`}
+          page={currentPage}
+          totalPages={totalPages}
+          onPageChange={setPage}
         />
       )}
+
+      <DialogPresence>
+        {panel && (
+          <StudyClubPanel
+            key={`${panel.session?.id ?? "new"}-${panel.preview}`}
+            session={panel.session}
+            preview={panel.preview}
+            courses={courses.filter((course) => course.status === "ACTIVE")}
+            initialCourse={
+              courses.find((course) => course.name === courseFilter)?.id ?? ""
+            }
+            onClose={closePanel}
+            onEdit={() => setPanel({ ...panel, preview: false })}
+            onSave={save}
+          />
+        )}
+      </DialogPresence>
     </Container>
   );
 }

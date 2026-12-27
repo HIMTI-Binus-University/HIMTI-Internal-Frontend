@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   CalendarDays,
+  ChevronRight,
   ImageOff,
   Layers3,
   Plus,
@@ -107,26 +108,30 @@ export default function EventsPage() {
                 </Button>
               </div>
             ) : (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-2">
                 {groupsQuery.data.map((group) => (
-                  <Card key={group.id}>
+                  <Card key={group.id} className="relative transition-colors hover:border-primary/40">
                     <CardContent className="flex items-center gap-4 p-4 sm:p-5">
                       <EventThumbnail
                         src={group.coverImageUrl}
                         name={group.name}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <h3 className="truncate font-bold">{group.name}</h3>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <h3 className="line-clamp-2 min-w-0 font-semibold [overflow-wrap:anywhere]">{group.name}</h3>
                           <StatusBadge status={group.status} />
                         </div>
-                        <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                           {group.publicDescription || "No public description."}
                         </p>
                       </div>
-                      <Button className="shrink-0" variant="secondary" asChild>
-                        <Link to={`/event-groups/${group.id}`}>View</Link>
-                      </Button>
+                      <Link
+                        to={`/event-groups/${group.id}`}
+                        aria-label={`View ${group.name}`}
+                        className="shrink-0 text-muted-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                      >
+                        <ChevronRight aria-hidden="true" className="size-5 stroke-[1.75]" />
+                      </Link>
                     </CardContent>
                   </Card>
                 ))}
@@ -168,29 +173,33 @@ export default function EventsPage() {
               No events found.
             </p>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
               {query.data.map((event) => (
-                <Card key={event.id}>
+                <Card key={event.id} className="relative transition-colors hover:border-primary/40">
                   <CardContent className="flex items-center gap-4 p-4 sm:p-5">
                     <EventThumbnail
                       src={event.coverImageUrl}
                       name={event.name}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="truncate font-bold">{event.name}</h3>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="line-clamp-2 min-w-0 font-semibold [overflow-wrap:anywhere]">{event.name}</h3>
                         <StatusBadge status={event.status} />
                       </div>
-                      <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                         {event.locationName || "Location pending"}
                         {event.startsAt
                           ? ` · ${new Date(event.startsAt).toLocaleString()}`
                           : ""}
                       </p>
                     </div>
-                    <Button className="shrink-0" variant="secondary" asChild>
-                      <Link to={`/events/${event.id}`}>View</Link>
-                    </Button>
+                    <Link
+                        to={`/events/${event.id}`}
+                        aria-label={`View ${event.name}`}
+                        className="shrink-0 text-muted-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                      >
+                        <ChevronRight aria-hidden="true" className="size-5 stroke-[1.75]" />
+                      </Link>
                   </CardContent>
                 </Card>
               ))}

@@ -1,5 +1,5 @@
-import "./education-table.css";
-import { forwardRef, type ReactNode } from "react";
+import "@/components/Utils/card-table.css";
+import { forwardRef, type CSSProperties, type ReactNode } from "react";
 
 import { Button, type ButtonProps } from "@/components/ui/button";
 
@@ -10,7 +10,7 @@ export function EducationTable({
   state,
   minWidth = "min-w-[720px]",
   dense = false,
-  cards = true,
+  cardFields,
 }: {
   caption: string;
   columns: readonly string[];
@@ -20,12 +20,18 @@ export function EducationTable({
   minWidth?: string;
   /** Tighter horizontal cell padding for tables with many columns. */
   dense?: boolean;
-  /** Show rows as cards when the columns do not fit. */
-  cards?: boolean;
+  /** Show rows as cards when the columns do not fit, with this many fields each. */
+  cardFields?: 2 | 3 | 4;
 }) {
   const cellX = dense ? "px-3 sm:px-4" : "px-5";
   return (
-    <div className={`education-table w-full min-w-0 ${cards ? "education-table-cards" : ""}`}>
+    <div
+      className={`w-full min-w-0 ${cardFields ? "card-table" : ""}`}
+      style={
+        cardFields &&
+        ({ "--card-field-span": 12 / cardFields } as CSSProperties)
+      }
+    >
     <div
       role="region"
       aria-label={caption}
@@ -54,7 +60,7 @@ export function EducationTable({
         </tbody>
       </table>
       {state && (
-        <div className="sticky left-0 space-y-3 px-4 py-12 leading-6 [&_[role=alert]]:text-destructive [&_[role=status]]:font-medium text-center text-sm text-muted-foreground">
+        <div className="card-table-state sticky left-0 space-y-3 px-4 py-12 leading-6 [&_[role=alert]]:text-destructive [&_[role=status]]:font-medium text-center text-sm text-muted-foreground">
           {state}
         </div>
       )}
@@ -64,14 +70,14 @@ export function EducationTable({
 }
 
 export const EducationTableAction = forwardRef<HTMLButtonElement, ButtonProps>(
-  function EducationTableAction(props, ref) {
+  function EducationTableAction({ variant = "outline", ...props }, ref) {
     return (
       <Button
         title={props["aria-label"]}
         {...props}
         ref={ref}
         type="button"
-        variant="outline"
+        variant={variant}
         size="sm"
         className="min-h-11 min-w-11 whitespace-nowrap lg:min-h-9 lg:min-w-9"
       />

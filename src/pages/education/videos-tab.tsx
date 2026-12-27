@@ -14,7 +14,7 @@ import {
 } from "@/api/education/queries";
 import { ConfirmAction } from "@/components/events/ConfirmAction";
 import { backendMessage, useNotification } from "@/components/notification";
-import { Container, ContainerHeader } from "@/components/Utils";
+import { Container, ContainerHeader, FilterField, PaginationFooter } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -198,7 +198,6 @@ const VideosTab = () => {
       </ContainerHeader>
 
       <EducationFilters
-        className="sm:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_minmax(9rem,12rem)_auto]"
         onReset={resetFilters}
         activeCount={[courseId, status].filter(Boolean).length}
         search={
@@ -210,7 +209,7 @@ const VideosTab = () => {
         </div>
         }
       >
-        <div>
+        <FilterField label="Course">
           <Label htmlFor="video-course-filter" className="sr-only">Filter videos by course</Label>
           <VideoSelect id="video-course-filter" value={courseId}
             onChange={(event) => {
@@ -227,18 +226,19 @@ const VideosTab = () => {
             {(courses.data ?? []).map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
           </VideoSelect>
           {courses.isError && <p className="mt-1 text-xs text-destructive">Courses unavailable. <button type="button" className="underline" onClick={() => void courses.refetch()}>Retry</button></p>}
-        </div>
-        <div>
+        </FilterField>
+        <FilterField label="Status">
           <Label htmlFor="video-status-filter" className="sr-only">Filter videos by status</Label>
           <VideoSelect id="video-status-filter" value={status}
             onChange={(event) => { setStatus(event.target.value as "" | EducationVideoStatus); setPage(1); }}>
             <option value="">All statuses</option><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option>
           </VideoSelect>
-        </div>
+        </FilterField>
       </EducationFilters>
 
       <EducationTable
         caption="Education video recordings"
+        cardFields={2}
         columns={["Video", "Session", "Course", "Status", "Actions"]}
         state={videos.isLoading ? (
           <p role="status">Loading videos...</p>
@@ -261,7 +261,7 @@ const VideosTab = () => {
             {!videos.isError && videos.data?.data.map((video) => {
               const safeId = /^[A-Za-z0-9_-]{11}$/.test(video.youtubeVideoId) ? video.youtubeVideoId : null;
               return <tr key={video.id}>
-                <td className="min-w-72"><div className="flex items-center gap-3">
+                <td data-cell="title" className="min-w-72"><div className="flex items-center gap-3">
                   <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
                     <CirclePlay aria-hidden="true" className="size-5" />
                     {safeId && (
@@ -285,23 +285,27 @@ const VideosTab = () => {
                     )}
                   </div>
                 </div></td>
-                <td className="min-w-48">{video.session ? (<><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></>) : <span className="text-xs text-muted-foreground">Standalone tutor video</span>}</td>
-                <td className="min-w-40 text-muted-foreground">{video.session?.course.name ?? video.course?.name ?? "Unknown course"}</td>
-                <td><span className={video.status === "PUBLISHED" ? "rounded-md bg-semantic-success-background px-2 py-1 text-xs font-medium text-semantic-success" : "rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"}>{video.status === "PUBLISHED" ? "Published" : "Draft"}</span></td>
-                <td><div className="flex gap-2">
-                  <EducationTableAction onClick={(event) => openEditor(video, event.currentTarget)} aria-label={`Edit ${video.title}`}><Pencil aria-hidden="true" /></EducationTableAction>
-                  <EducationTableAction disabled={updateVideo.isPending} onClick={() => void changeStatus(video)} aria-label={`${video.status === "DRAFT" ? "Publish" : "Unpublish"} ${video.title}`}>{video.status === "DRAFT" ? "Publish" : "Unpublish"}</EducationTableAction>
-                  <ConfirmAction label="Delete video" description={`Delete “${video.title}”? This removes the video record, not the YouTube upload.`} onConfirm={() => deleteVideo.mutateAsync(video.id)} successMessage="Video deleted.">
-                    <EducationTableAction aria-label={`Delete ${video.title}`}><Trash2 aria-hidden="true" /></EducationTableAction>
+                <td data-cell="field" data-label="Session" className="min-w-48">{video.session ? (<><span className="block">{video.session.title}</span><span className="block text-xs text-muted-foreground">{video.session.type === "STUDY_CLUB" ? "Study Club" : "Responsi"}</span><span className="block text-xs text-muted-foreground">{formatSessionDate(video.session.startsAt)}</span></>) : <span className="text-xs text-muted-foreground">Standalone tutor video</span>}</td>
+                <td data-cell="field" data-label="Course" className="min-w-40 text-muted-foreground">{video.session?.course.name ?? video.course?.name ?? "Unknown course"}</td>
+                <td data-cell="status"><span className={video.status === "PUBLISHED" ? "rounded-md bg-semantic-success-background px-2 py-1 text-xs font-medium text-semantic-success" : "rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"}>{video.status === "PUBLISHED" ? "Published" : "Draft"}</span></td>
+                <td data-cell="actions"><div className="flex gap-2">
+                  <EducationTableAction variant="edit" onClick={(event) => openEditor(video, event.currentTarget)} aria-label={`Edit ${video.title}`}><Pencil aria-hidden="true" /></EducationTableAction>
+                  <EducationTableAction variant={video.status === "DRAFT" ? "publish" : "outline"} disabled={updateVideo.isPending} onClick={() => void changeStatus(video)} aria-label={`${video.status === "DRAFT" ? "Publish" : "Unpublish"} ${video.title}`}>{video.status === "DRAFT" ? "Publish" : "Unpublish"}</EducationTableAction>
+                  <ConfirmAction variant="destructive" label="Delete video" description={`Delete “${video.title}”? This removes the video record, not the YouTube upload.`} onConfirm={() => deleteVideo.mutateAsync(video.id)} successMessage="Video deleted.">
+                    <EducationTableAction variant="delete" aria-label={`Delete ${video.title}`}><Trash2 aria-hidden="true" /></EducationTableAction>
                   </ConfirmAction>
                 </div></td>
               </tr>;
             })}
       </EducationTable>
-      {!videos.isLoading && !videos.isError && total > 0 && <nav aria-label="Video pagination" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-        <span>{total} {total === 1 ? "video" : "videos"} · Page {page} of {totalPages}</span>
-        <div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button><Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Next</Button></div>
-      </nav>}
+      {!videos.isLoading && !videos.isError && total > 0 && (
+        <PaginationFooter
+          label={`${total} ${total === 1 ? "video" : "videos"}`}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (!isSaving) setDialogOpen(open); }}>
         <DialogContent className="education-dialog max-w-xl" onCloseAutoFocus={(event) => {

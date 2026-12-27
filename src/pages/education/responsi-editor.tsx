@@ -40,6 +40,7 @@ import {
 import "katex/dist/katex.min.css";
 import "./responsi-editor.css";
 
+import { DialogPresence } from "@/components/ui/presence";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -622,25 +623,27 @@ export default function ResponsiEditor({
             {importError}
           </p>
         )}
-        {pendingImport && (
-          <AlertDialog open onOpenChange={(open) => !open && setPendingImport(null)}>
-            <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
-              <AlertDialogHeader>
-                <AlertDialogTitle>Replace content</AlertDialogTitle>
-                <AlertDialogDescription className="break-all">
-                  Replace the current content with{" "}
-                  <span className="font-semibold">{pendingImport.name}</span>?
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => applyImport(pendingImport.markdown)}>
-                  Replace
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
+        <DialogPresence>
+          {pendingImport && (
+            <AlertDialog open onOpenChange={(open) => !open && setPendingImport(null)}>
+              <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Replace content</AlertDialogTitle>
+                  <AlertDialogDescription className="break-all">
+                    Replace the current content with{" "}
+                    <span className="font-semibold">{pendingImport.name}</span>?
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => applyImport(pendingImport.markdown)}>
+                    Replace
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </DialogPresence>
         {insert && (
           <form
             onSubmit={submitInsert}

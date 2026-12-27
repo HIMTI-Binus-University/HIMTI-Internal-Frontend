@@ -19,6 +19,7 @@ import {
   useUpdateResponsi,
 } from "@/api/education/queries";
 import { useGetMe } from "@/api/auth/queries";
+import { DialogPresence } from "@/components/ui/presence";
 import { ResponsiStatusBadge } from "@/components/education/ResponsiStatusBadge";
 import { ConfirmAction } from "@/components/events/ConfirmAction";
 import { backendMessage, useNotification } from "@/components/notification";
@@ -268,15 +269,16 @@ const ResponsiWorkspace = ({
     }
   };
 
+  const publishes = reviewAction?.next === "PUBLISHED";
+
   const moveStatus = async () => {
     if (!reviewAction) return;
-    const publishing = reviewAction.next === "PUBLISHED";
-    if (publishing && hasUnsavedChanges) {
+    if (publishes && hasUnsavedChanges) {
       notify("Save changes before publishing the summary.", "error");
       return;
     }
     try {
-      await (publishing ? changeStatus(reviewAction.next) : persist(reviewAction.next));
+      await (publishes ? changeStatus(reviewAction.next) : persist(reviewAction.next));
       notify(`${reviewAction.label} completed.`, "success");
     } catch (err) {
       notify(backendMessage(err, "Failed to update status."), "error");
@@ -311,7 +313,7 @@ const ResponsiWorkspace = ({
             )}
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => setPreviewOpen(true)}
             >
               <Eye />
@@ -324,7 +326,7 @@ const ResponsiWorkspace = ({
                   description="This will unpublish the summary so you can edit it."
                   onConfirm={() => changeStatus("DRAFT")}
                 >
-                  <Button size="sm" disabled={isPending}>Return to draft</Button>
+                  <Button size="sm" variant="edit" disabled={isPending}>Return to draft</Button>
                 </ConfirmAction>
               )
             ) : canSave && !readOnly && (
@@ -339,7 +341,7 @@ const ResponsiWorkspace = ({
               </Button>
             )}
             {reviewAction && (
-              <Button size="sm" disabled={isPending || !course} onClick={moveStatus}>
+              <Button size="sm" variant={publishes ? "success" : "default"} disabled={isPending || !course} onClick={moveStatus}>
                 <Send />
                 {reviewAction.label}
               </Button>
@@ -571,6 +573,7 @@ const ResponsiWorkspace = ({
               {status === "UNDER_REVIEW" && !approval &&
               access.canReview ? (
                 <ConfirmAction
+                  variant="success"
                   label="Approve summary"
                   description="Approve the saved version for publication. Save any changes before approving."
                   onConfirm={async () => {
@@ -579,7 +582,7 @@ const ResponsiWorkspace = ({
                   }}
                   successMessage="Summary approved."
                 >
-                  <Button className="mt-3 w-full" size="sm" disabled={isPending}>
+                  <Button className="mt-3 w-full" size="sm" variant="success" disabled={isPending}>
                     Approve summary
                   </Button>
                 </ConfirmAction>
@@ -587,6 +590,7 @@ const ResponsiWorkspace = ({
                 <Button
                   className="mt-3 w-full"
                   size="sm"
+                  variant={publishes ? "success" : "default"}
                   disabled={isPending}
                   onClick={moveStatus}
                 >
@@ -606,7 +610,7 @@ const ResponsiWorkspace = ({
                   successMessage="Summary returned to draft."
                   onConfirm={() => changeStatus("DRAFT")}
                 >
-                  <Button className="mt-2 w-full" variant="outline" size="sm" disabled={isPending}>
+                  <Button className="mt-2 w-full" variant="edit" size="sm" disabled={isPending}>
                     Return to draft
                   </Button>
                 </ConfirmAction>
@@ -614,7 +618,7 @@ const ResponsiWorkspace = ({
               {!isDraftId && access.canManage && (
                 <Button
                   className="mt-2 w-full"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={isPending}
                   onClick={() => setEditorsOpen(true)}
@@ -625,6 +629,7 @@ const ResponsiWorkspace = ({
               {!isDraftId && !archived &&
               access.canArchive && (
                 <ConfirmAction
+                  variant="destructive"
                   label="Archive summary"
                   description={
                     published
@@ -633,7 +638,7 @@ const ResponsiWorkspace = ({
                   }
                   onConfirm={() => changeStatus("ARCHIVED")}
                 >
-                  <Button className="mt-2 w-full" variant="outline" size="sm" disabled={isPending}>
+                  <Button className="mt-2 w-full" variant="delete" size="sm" disabled={isPending}>
                     Archive summary
                   </Button>
                 </ConfirmAction>
@@ -643,14 +648,16 @@ const ResponsiWorkspace = ({
         </div>
       </Container>
 
-      {editorsOpen && (
-        <ResponsiEditors
-          id={activeId}
-          canSearchUsers={Boolean(me?.permissions.includes("manage_users"))}
-          editors={editors ?? []}
-          onClose={() => setEditorsOpen(false)}
-        />
-      )}
+      <DialogPresence>
+        {editorsOpen && (
+          <ResponsiEditors
+            id={activeId}
+            canSearchUsers={Boolean(me?.permissions.includes("manage_users"))}
+            editors={editors ?? []}
+            onClose={() => setEditorsOpen(false)}
+          />
+        )}
+      </DialogPresence>
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="education-dialog max-w-xl">

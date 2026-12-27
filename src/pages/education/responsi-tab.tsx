@@ -1,8 +1,6 @@
 import { useGetMe } from "@/api/auth/queries";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   Eye,
   FileText,
@@ -15,7 +13,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useGetCourseGroups, useGetResponsies } from "@/api/education/queries";
 import { RESPONSI_STATUS_META } from "@/components/education/responsi-status";
 import { ResponsiStatusBadge } from "@/components/education/ResponsiStatusBadge";
-import { Container, ContainerHeader } from "@/components/Utils";
+import { Container, ContainerHeader, FilterField, PaginationFooter } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -72,55 +70,6 @@ const formatLastUpdated = (value: string) => {
     time: `${timeFormatter.format(date).replace(":", ".")} WIB`,
   };
 };
-
-const Pagination = ({
-  page,
-  totalPages,
-  onPageChange,
-}: {
-  page: number;
-  totalPages: number;
-  onPageChange: (page: number) => void;
-}) => (
-  <nav aria-label="Summaries pagination" className="flex items-center gap-1.5 [&>button]:size-10 lg:[&>button]:size-8">
-    <Button
-      aria-label="Previous page"
-      variant="outline"
-      size="icon"
-      disabled={page <= 1}
-      onClick={() => onPageChange(page - 1)}
-    >
-      <ChevronLeft aria-hidden="true" />
-    </Button>
-    {/* At most five page numbers, so they fit on a phone. */}
-    {Array.from(
-      { length: Math.min(5, totalPages) },
-      (_, index) => index + Math.max(1, Math.min(page - 2, totalPages - 4)),
-    ).map(
-      (pageNumber) => (
-        <Button
-          key={pageNumber}
-          aria-current={pageNumber === page ? "page" : undefined}
-          aria-label={`Page ${pageNumber}`}
-          variant={pageNumber === page ? "default" : "outline"}
-          size="icon"
-          onClick={() => onPageChange(pageNumber)}
-        >
-          {pageNumber}
-        </Button>
-      ),
-    )}
-    <Button
-      aria-label="Next page"
-      variant="outline"
-      size="icon"
-      disabled={page >= totalPages}
-      onClick={() => onPageChange(page + 1)}
-    >
-      <ChevronRight aria-hidden="true" />
-    </Button>
-  </nav>
-);
 
 const ResponsiTab = () => {
   const { data: me } = useGetMe();
@@ -260,14 +209,13 @@ const ResponsiTab = () => {
       </ContainerHeader>
 
       <EducationFilters
-        className="sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto] min-[1600px]:grid-cols-[minmax(0,1fr)_140px_160px_150px_164px_144px_auto]"
         activeCount={
           [summaryTypeFilter, courseFilter, periodFilter, examTypeFilter, statusFilter]
             .filter((value) => value !== ALL).length
         }
         onReset={resetFilters}
         search={
-        <div className="relative sm:col-span-full min-[1600px]:col-span-1">
+        <div className="relative">
           <label className="sr-only" htmlFor="responsi-search">
             Search summaries
           </label>
@@ -289,116 +237,126 @@ const ResponsiTab = () => {
         </div>
         }
       >
-        <Select
-          items={summaryTypeItems}
-          value={summaryTypeFilter}
-          onValueChange={(value) => {
-            setSummaryTypeFilter(
-              value === "Responsi" || value === "Study Club" ? value : ALL,
-            );
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            aria-label="Filter by summary type"
-            className="h-11 w-full lg:h-10"
+        <FilterField label="Type">
+          <Select
+            items={summaryTypeItems}
+            value={summaryTypeFilter}
+            onValueChange={(value) => {
+              setSummaryTypeFilter(
+                value === "Responsi" || value === "Study Club" ? value : ALL,
+              );
+              setPage(1);
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {summaryTypeItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              aria-label="Filter by summary type"
+              className="h-11 w-full lg:h-10"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {summaryTypeItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
 
-        <Select
-          items={courseItems}
-          value={courseFilter}
-          onValueChange={(value) => {
-            setCourseFilter(value ?? ALL);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger aria-label="Filter by course" className="h-11 w-full lg:h-10">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {courseItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          items={periodItems}
-          value={periodFilter}
-          onValueChange={(value) => {
-            setPeriodFilter(value ?? ALL);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            aria-label="Filter by academic period"
-            className="h-11 w-full lg:h-10"
+        <FilterField label="Course">
+          <Select
+            items={courseItems}
+            value={courseFilter}
+            onValueChange={(value) => {
+              setCourseFilter(value ?? ALL);
+              setPage(1);
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {periodItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger aria-label="Filter by course" className="h-11 w-full lg:h-10">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {courseItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
 
-        <Select
-          items={examTypeItems}
-          value={examTypeFilter}
-          onValueChange={(value) => {
-            setExamTypeFilter(value ?? ALL);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            aria-label="Filter by exam type"
-            className="h-11 w-full lg:h-10"
+        <FilterField label="Academic period">
+          <Select
+            items={periodItems}
+            value={periodFilter}
+            onValueChange={(value) => {
+              setPeriodFilter(value ?? ALL);
+              setPage(1);
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {examTypeItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              aria-label="Filter by academic period"
+              className="h-11 w-full lg:h-10"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {periodItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
 
-        <Select
-          items={statusItems}
-          value={statusFilter}
-          onValueChange={(value) => {
-            setStatusFilter(value ?? ALL);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger aria-label="Filter by status" className="h-11 w-full lg:h-10">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {statusItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterField label="Exam type">
+          <Select
+            items={examTypeItems}
+            value={examTypeFilter}
+            onValueChange={(value) => {
+              setExamTypeFilter(value ?? ALL);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger
+              aria-label="Filter by exam type"
+              className="h-11 w-full lg:h-10"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {examTypeItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+
+        <FilterField label="Status">
+          <Select
+            items={statusItems}
+            value={statusFilter}
+            onValueChange={(value) => {
+              setStatusFilter(value ?? ALL);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filter by status" className="h-11 w-full lg:h-10">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {statusItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
 
       </EducationFilters>
       <EducationTable
@@ -406,6 +364,7 @@ const ResponsiTab = () => {
         columns={["Title", "Course", "Period", "PIC", "Status", "Actions"]}
         minWidth="min-w-[860px]"
         dense
+        cardFields={4}
         state={
           isLoading ? (
             <p role="status">Loading summaries...</p>
@@ -435,7 +394,7 @@ const ResponsiTab = () => {
                        className="cursor-pointer"
                        onClick={() => navigate(editorUrl(row.id))}
                     >
-                       <td className="min-w-48">
+                       <td data-cell="title" className="min-w-48">
                         <div className="flex items-center gap-3">
                           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-semantic-info-background text-primary">
                             <FileText aria-hidden="true" className="size-4" />
@@ -449,26 +408,30 @@ const ResponsiTab = () => {
                            </Link>
                         </div>
                       </td>
-                       <td className="min-w-28 text-muted-foreground">
+                       <td data-cell="field" data-label="Course" className="min-w-28 text-muted-foreground">
                         {row.course}
                       </td>
-                       <td className="whitespace-nowrap leading-5 text-muted-foreground">
+                       <td data-cell="field" data-label="Period" className="whitespace-nowrap leading-5 text-muted-foreground">
                         <span className="block">{row.academicPeriod}</span>
                         <span className="block text-xs">{row.examType}</span>
                       </td>
-                       <td className="min-w-28 leading-5 text-muted-foreground">
-                        <span className="education-table-label">PIC: </span>
+                       <td data-cell="field" data-label="PIC" className="min-w-28 leading-5 text-muted-foreground">
                         {row.pic}
                       </td>
-                       <td className="whitespace-nowrap">
+                      <td data-cell="field" data-label="Updated" className="card-table-only">
+                        {updatedAt.date}
+                        <span className="block text-xs text-muted-foreground">{updatedAt.time}</span>
+                      </td>
+                      <td data-cell="status" className="whitespace-nowrap">
                         <ResponsiStatusBadge status={row.status} />
-                        <span className="mt-1.5 block text-xs leading-5 text-muted-foreground">
+                        <span className="card-table-wide mt-1.5 block text-xs leading-5 text-muted-foreground">
                           Updated {updatedAt.date}, {updatedAt.time}
                         </span>
                       </td>
-                       <td>
-                         <div className="flex items-center gap-2">
+                      <td data-cell="actions">
+                        <div className="flex items-center gap-2">
                            <EducationTableAction
+                             variant="secondary"
                              aria-label={`Preview ${row.title}`}
                             onClick={(event) => {
                               event.stopPropagation();
@@ -478,6 +441,7 @@ const ResponsiTab = () => {
                              <Eye aria-hidden="true" />
                            </EducationTableAction>
                            <EducationTableAction
+                             variant={canEditAssigned ? "edit" : "secondary"}
                              aria-label={`${canEditAssigned ? "Edit" : "Open"} ${row.title}`}
                             onClick={(event) => {
                               event.stopPropagation();
@@ -493,16 +457,14 @@ const ResponsiTab = () => {
                 })}
       </EducationTable>
 
-      {totalResults > 0 && <div className="flex flex-none flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          Showing {firstRow}-{lastRow} of {totalResults} results
-        </p>
-        <Pagination
+      {totalResults > 0 && (
+        <PaginationFooter
+          label={`Showing ${firstRow}-${lastRow} of ${totalResults} results`}
           page={currentPage}
           totalPages={totalPages}
           onPageChange={setPage}
         />
-      </div>}
+      )}
     </Container>
   );
 };

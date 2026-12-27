@@ -14,13 +14,13 @@ vi.mock("@/api/education/queries", () => ({
   useUpdateCourseGroup: () => ({}),
 }));
 
-it("selects course details and edits the requested row without changing selection", () => {
+it("opens a course's details in a dialog and edits the requested row", () => {
   render(<MemoryRouter><CourseGroupsTab /></MemoryRouter>);
   const table = within(screen.getByRole("table", { name: "Course groups" }));
   expect(table.getAllByRole("columnheader")).toHaveLength(3);
 
   fireEvent.click(table.getByRole("button", { name: "Data Structures" }));
-  expect(screen.getByRole("heading", { name: "Data Structures" })).toBeInTheDocument();
+  const details = screen.getByRole("dialog", { name: "Data Structures" });
   const resources = within(screen.getByRole("region", { name: "Associated Resources" }));
   for (const count of ["0", "4", "7"]) expect(resources.getByText(count)).toBeInTheDocument();
   expect(resources.getByRole("link", { name: /View Videos/ }))
@@ -28,6 +28,8 @@ it("selects course details and edits the requested row without changing selectio
   expect(resources.getByRole("link", { name: /View Schedules/ }))
     .toHaveAttribute("href", "/education?tab=schedules&schedule=all&course=Data%20Structures");
 
+  fireEvent.click(within(details).getAllByRole("button", { name: "Close" })[0]);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   fireEvent.click(table.getByRole("button", { name: "Edit Calculus" }));
   expect(screen.getByRole("dialog", { name: "Edit course" })).toBeInTheDocument();
   expect(screen.getByLabelText("Course name")).toHaveValue("Calculus");
