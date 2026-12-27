@@ -1,18 +1,17 @@
 # HIMTI Internal Tools (Admin)
 
+## What this is
+
 The internal admin website of HIMTI, the computer science student association at
 BINUS University. HIMTI committee members and administrators use it to run
-events, elections, learning content and membership. Members and visitors only
-meet it when they open a HIMTI short link.
+events, elections, learning content and membership. Everyone else only meets it
+when they open a HIMTI short link. It is a React and TypeScript app built with
+Vite.
 
 | | Address | Updated by |
 | --- | --- | --- |
 | Live site | https://admin.himtibinus.or.id | pushing to `main` |
 | Test site | https://dev-admin.himtibinus.or.id | pushing to `dev` |
-
-It is a React and TypeScript app built with Vite. This repository holds only the
-website. Accounts, permissions and all data live in the backend:
-[HIMTI-Internal-Backend](https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend).
 
 ## What it does
 
@@ -24,7 +23,7 @@ After signing in, people see only the tools their role allows.
 | HIMTI KIT | `/himti-kit` | Learning materials, software directory, TECHNO attendees and the look of the HIMTI KIT site |
 | Elections | `/elections` | Create elections, manage candidates and schedules, open, close and publish |
 | Certificates | `/certificates/generator` | Make a batch of certificates from a template and a list of names. Runs fully in the browser |
-| Events | `/events`, `/event-groups` | Events and event groups, organizers, registration forms, packages, payments and attendance |
+| Events | `/events`, `/event-groups/:eventGroupId` | Events and event groups, organizers, registration forms, packages, payments and attendance |
 | Short links | `/url-shortener` | Personal short links and shared link workspaces |
 | Batch | `/batches` | Membership periods and their registration resources |
 | Users, roles, permissions | `/rbac/users`, `/rbac/roles`, `/rbac/permissions` | Who can use what |
@@ -55,38 +54,75 @@ sites.
 | [Education-Frontend](https://github.com/HIMTI-Binus-University/Education-Frontend) | Public summaries, schedules and videos | 3003 |
 | [HIMTI-KIT-Frontend](https://github.com/HIMTI-Binus-University/HIMTI-KIT-Frontend) | Public learning materials and software | see its README |
 
-Only the backend is needed to work on this site. The short link domain,
-`link.himtibinus.or.id`, serves this same app, but there it only opens short
-links.
+Things that surprise newcomers:
+
+- **There is no server code or database here.** The browser talks straight to the
+  backend, which holds accounts, permissions and data. The certificate generator
+  is the exception: it runs fully in the browser.
+- **The backend accepts this site only from addresses it knows.** On your computer
+  that means `http://localhost:3000`. Elsewhere the site opens, but sign-in may fail.
+- **One app serves two addresses.** `link.himtibinus.or.id` runs this same app, but
+  there it only opens short links.
+- **Settings are fixed when the site is built.** Changing an address on the live
+  site needs a new release.
+- **Permissions come from the backend.** This site reads them after sign-in to
+  decide which tools to show.
+
+## Before you start
+
+- Git. On Windows, run the commands below in Git Bash.
+- The backend, [HIMTI-Internal-Backend](https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend).
+  **It must be running**, or nobody can sign in. Both quick starts begin with it.
+- Without Docker: Node.js 22.22.2 (the version in `.nvmrc`), which comes with npm
+  10.9.7, and PostgreSQL 17 for the backend.
+- With Docker: Docker with Compose v2. Nothing else.
+- Free ports: 3000 for this site, 8000 for the backend, 5432 for the database.
+
+The other HIMTI sites are not needed.
 
 ## Quick start without Docker
 
-You need Git, Node.js 22.22.2 (the version in `.nvmrc`, it comes with the right
-npm, 10.9.7) and a running backend.
-
-**1. Start the backend.** The easiest way is Docker, even if this site runs
-without it:
+**1. Get the backend.**
 
 ```bash
 git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend.git
 cd HIMTI-Internal-Backend
+npm ci
 cp .env.example .env
 ```
 
-Fill in the empty values in that `.env`, as its comments and the backend's README
-explain. To sign in without a Google account, also follow [Sign in locally](#sign-in-locally).
-Then start it:
+**2. Fill in the backend's `.env`.** Change these lines and leave the rest as it
+is:
 
-```bash
-docker compose up --build -d
-curl http://localhost:8000/api/health
+```dotenv
+NODE_ENV=development
+ENABLE_DEV_AUTO_LOGIN=true
+BETTER_AUTH_SECRET=<output of: openssl rand -base64 32>
+RESEND_API_KEY=not-used-locally
 ```
 
-The last command should answer with `"status":"ok"`. This also creates the
-database and fills in the basic data. The backend's README also covers running it
-without Docker.
+`RESEND_API_KEY` only needs some text to start. Emails are not sent without a real
+key. The other empty values can wait: the comments in that file and the backend's
+README explain them.
 
-**2. Start this site.** In another folder:
+**3. Create the database.** These match the defaults in the backend's `.env`:
+
+```bash
+psql -U postgres -c "CREATE USER himtiadmin WITH PASSWORD 'himtiadmin'"
+psql -U postgres -c 'CREATE DATABASE "himti-internal" OWNER himtiadmin'
+npx prisma generate
+npx prisma migrate deploy
+npm run seed
+```
+
+**4. Start the backend** and leave it running:
+
+```bash
+npm run dev
+```
+
+**5. Start this site** in a second terminal, in the folder that holds
+`HIMTI-Internal-Backend`:
 
 ```bash
 git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Frontend.git
@@ -96,82 +132,87 @@ cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:3000. Edits appear in the browser as you save. The values
-in `.env.example` already work with a local backend.
+**6. Check that it works.** `curl http://localhost:8000/api/health` answers with
+`"status":"ok"`. Then open http://localhost:3000 and choose **Development System
+login**. The admin tools appear. Edits show up in the browser as you save.
 
 ## Quick start with Docker
 
-Start the backend first, as above. Then, instead of installing Node.js:
+**1. Get the backend.**
 
 ```bash
+git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend.git
+cd HIMTI-Internal-Backend
+cp .env.example .env
+```
+
+**2. Fill in the backend's `.env`** exactly as in step 2 above.
+
+**3. Start the backend.** This also creates the database and its basic data:
+
+```bash
+docker compose up --build -d
+```
+
+**4. Start this site:**
+
+```bash
+cd ..
 git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Frontend.git
 cd HIMTI-Internal-Frontend
 cp .env.example .env
-docker compose up --build -d   # start on http://localhost:3000
-docker compose logs -f app     # watch the output, Ctrl+C to leave
-docker compose down            # stop
+docker compose up --build -d
 ```
 
-The first page load can take half a minute. The code is shared with the container,
-so edits need no rebuild. On Windows, see the last rows of
+**5. Check that it works.** `curl http://localhost:8000/api/health` answers with
+`"status":"ok"`. Then open http://localhost:3000 and choose **Development System
+login**. The first page load can take half a minute.
+
+The code is shared with the container, so edits need no rebuild. On Windows, see
 [Common problems](#common-problems) if they do not show up.
-
-After changing packages, start with `docker compose up --build -d -V` so the
-container gets the new ones.
-
-To try the production version, stop the development version first, because both
-use port 3000:
-
-```bash
-docker compose -f docker-compose.prod.yml up --build -d
-curl http://localhost:3000/healthz
-docker compose -f docker-compose.prod.yml down
-```
 
 ## Environment variables
 
-Settings live in `.env`, which is for your computer only and is never committed.
+These are this site's settings, in `.env`. The file is for your computer only and
+is never committed. None of them is a secret, and none may become one: `VITE_`
+values are built into the public website. The values in `.env.example` work as they
+are with a local backend.
 
-| Name | Required | Example | What it does, and what breaks without it |
-| --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | Yes | `http://localhost:8000` | Address of the backend, without `/api`. Missing: blank page |
-| `VITE_ADMIN_APP_URL` | Yes | `http://localhost:3000` | Address of this site, used to build short links. Missing: blank page |
-| `VITE_LINK_APP_URL` | Yes | `http://localhost:3000` | Address of the short link site. On that host the app only opens short links. Locally, keep the port in the value, or the admin pages will not open. Missing: blank page |
-| `VITE_OFOG_URL` | Yes | `https://ofog.himtibinus.or.id` | Where `/link` goes when no short code is given. Missing: blank page |
-| `VITE_LOCAL_LINK_BASE_PATH` | Yes | `/link` | Path for short links on this site. Keep `/link`, the route is fixed in the code. Missing: blank page |
-| `VITE_REGISTRATION_APP_URL` | No | `http://localhost:3001` | Registration site for members who have not finished signing up. Missing: a default is picked from the address in the browser |
-| `VITE_EDUCATION_COLLABORATION_URL` | No | `ws://localhost:8000/api/internal/education/collaboration` | Lets several people edit a summary at once. The backend also needs `EDUCATION_COLLABORATION=true`. Missing: live editing is off, normal editing still works |
-| `FRONTEND_PORT` | No | `3000` | Port on your computer, used only by Docker. Missing: `3000` |
+| Name | Required | Default | Example | What it does | Without it |
+| --- | --- | --- | --- | --- | --- |
+| `VITE_API_BASE_URL` | Yes | None | `http://localhost:8000` | Address of the backend, without `/api` | Blank page |
+| `VITE_ADMIN_APP_URL` | Yes | None | `http://localhost:3000` | Address of this site, used to build short links | Blank page |
+| `VITE_LINK_APP_URL` | Yes | None | `http://localhost:3000` | Address of the short link site. On that host the app only opens short links, so locally keep the port in the value | Blank page |
+| `VITE_OFOG_URL` | Yes | None | `https://ofog.himtibinus.or.id` | Where `/link` goes when there is no short code | Blank page |
+| `VITE_LOCAL_LINK_BASE_PATH` | Yes | None | `/link` | Path for short links on this site. Keep `/link`, the page address is fixed in the code | Blank page |
+| `VITE_REGISTRATION_APP_URL` | No | Local, test or live registration site, chosen from the address in the browser | `http://localhost:3001` | Where members who have not finished signing up are sent | The default is used |
+| `VITE_EDUCATION_COLLABORATION_URL` | No | Empty, so off | `ws://localhost:8000/api/internal/education/collaboration` | Lets several people edit a summary at once. The backend must support it and have `EDUCATION_COLLABORATION=true` | No live editing. Normal editing still works |
+| `FRONTEND_PORT` | No | `3000` | `3000` | Port on your computer, used only by Docker | The default is used |
 
-The Docker setups fill in the example values for the required ones, so a missing
-value only gives a blank page when running without Docker.
-`docker-compose.prod.yml` does not pass `VITE_EDUCATION_COLLABORATION_URL`, so
-live editing is off there.
+With Docker, the required ones fall back to the examples above, so a missing value
+only gives a blank page without Docker. `docker-compose.prod.yml` does not pass
+`VITE_EDUCATION_COLLABORATION_URL`, so live editing is off there.
 
-`VITE_` values are built into the public website, so never put a secret in one.
-Restart `npm run dev` after changing `.env`. With Docker, run
-`docker compose up -d --force-recreate app`. The production version needs a new
-build. The live and test sites take their values from the release workflow, not
-from `.env`.
+After changing `.env`, restart `npm run dev`. With Docker, run
+`docker compose up -d --force-recreate app`. The live and test sites take their
+values from the release workflow, not from `.env`. The backend has its own
+settings, listed in its README.
 
-## Sign in locally
+## Signing in locally
 
-**Without Google (fastest).** In the backend's `.env`, set:
+**Fastest, without Google.** With `NODE_ENV=development` and
+`ENABLE_DEV_AUTO_LOGIN=true` in the backend's `.env`, as in the quick starts, the
+sign-in page shows **Development System login**. It signs in as a local
+administrator with every tool. Use it only on your own computer. After changing
+that `.env`, restart the backend: stop and start `npm run dev`, or run
+`docker compose up -d` in its folder.
 
-```dotenv
-NODE_ENV=development
-ENABLE_DEV_AUTO_LOGIN=true
-```
-
-Restart the backend with `docker compose up -d`. The sign-in page now also shows
-**Development System login**, which signs in as a local administrator with every
-tool. Use this only on your own computer.
-
-**With Google.** Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the
-backend's `.env`. The Google client must allow
-`http://localhost:8000/api/auth/callback/google` as a redirect address. A new
-account has no access yet: finish its registration and give it the `Admin` role,
-following "Development User Access" in the backend's README.
+**With Google.** Create an OAuth client of type "Web application" in the Google
+Cloud console, with `http://localhost:8000/api/auth/callback/google` as a redirect
+address. Put its values in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the
+backend's `.env`. A new account has no access yet: follow "Development User
+Access" in the backend's README to finish its registration and give it the `Admin`
+role.
 
 ## Commands
 
@@ -180,18 +221,26 @@ following "Development User Access" in the backend's README.
 | `npm run dev` | Start the site on port 3000 |
 | `npx tsc --noEmit` | Check types |
 | `npm run lint` | Check code rules. Warnings also fail |
-| `npm test` | Run all tests once |
+| `npm test` | Run all tests once. Needs no backend and no `.env` |
 | `npx vitest run src/config` | Run only the tests in one folder |
 | `npm run build` | Check types and build the production files in `dist/` |
-| `npm run preview` | Serve `dist/` on http://localhost:4173, to look at the build |
-| `npm run build:dev`, `npm run build:staging` | Build with `.env.development` or `.env.staging` on top of `.env`, if you have one |
+| `npm run build:dev`, `npm run build:staging` | Same, with `.env.development` or `.env.staging` on top of `.env`, if you have one |
+| `npm run preview -- --port 3000` | Serve `dist/`. Stop the dev server first |
 
-Sign-in does not work on port 4173, because the backend only accepts this site on
-port 3000. To use the build with the backend, stop the dev server and run
-`npm run preview -- --port 3000`.
+With Docker:
 
-Before opening a pull request, run lint, tests and build. Tests need no backend
-and no `.env`.
+| Command | What it does |
+| --- | --- |
+| `docker compose logs -f app` | Watch the output, Ctrl+C to leave |
+| `docker compose restart app` | Restart the site |
+| `docker compose up --build -d -V` | Start again after packages changed |
+| `docker compose down` | Stop |
+| `docker compose -f docker-compose.prod.yml up --build -d` | Try the production version. Stop the development one first |
+| `curl http://localhost:3000/healthz` | Check the production version. It answers `ok` |
+| `docker compose -f docker-compose.prod.yml down` | Stop the production version |
+
+This repository has no database. Database commands are in the backend's README.
+Run lint, tests and build before opening a pull request.
 
 ## Where things live
 
@@ -249,11 +298,12 @@ revert the change on `main` and push, then bring the revert into `dev` too.
 | --- | --- |
 | Blank page | A required setting is missing. The browser console says `Missing required environment variable` and its name. Compare `.env` with `.env.example`, then restart |
 | "We could not reach the sign-in service" | The backend is not running, or the site is not open at `http://localhost:3000`. Check `curl http://localhost:8000/api/health` |
-| The site opens on another port | Port 3000 is taken, so Vite picked the next one, and the backend refuses it. Free port 3000 and start again |
+| The site opens on another port | Port 3000 is taken, so Vite picked the next one. Sign-in may fail there. Free port 3000 and start again |
 | No "Development System login" button | The backend has no `ENABLE_DEV_AUTO_LOGIN=true`, or was not restarted |
-| Signed in, but no tools or "no permissions" | The account has no role. See [Sign in locally](#sign-in-locally) |
+| Signed in, but no tools or "no permissions" | The account has no role. See [Signing in locally](#signing-in-locally) |
 | Sent to `/complete-registration` | The account has not finished registration, or its BINUS email is not confirmed |
 | Admin pages show "Page not found" or a short link error | `VITE_LINK_APP_URL` matches the host you are on. Locally, use `http://localhost:3000` with the port |
 | `npm ci` warns about an unsupported engine | Harmless for `@zxing/library`. If it names this project, switch to the Node.js version in `.nvmrc` |
 | Edits do not show up with Docker on Windows | The container is not told about changes in a Windows folder. Run `docker compose restart app`, or keep the project inside WSL |
+| The backend does not start because port 5432 is taken | Another PostgreSQL is running. Set `DB_PORT=5433` in the backend's `.env` and start it again |
 | Docker cannot find a new package | Start with `docker compose up --build -d -V` |
