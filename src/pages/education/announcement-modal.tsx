@@ -90,7 +90,7 @@ export function EducationAnnouncementButton() {
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="h-10 gap-2"
         onClick={() => setOpen(true)}

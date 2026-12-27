@@ -32,32 +32,19 @@ const CertificateWizard = () => {
     <PageLayout
       icon={Award}
       title="Certificate Generator"
+      description="Upload, position, then export certificates."
       breadcrumbs={["Tools", "Certificate Generator", stepLabel]}
+      actions={
+        <div className="lg:w-[36rem] xl:w-[40rem]">
+          <Stepper
+            current={state.currentStep}
+            maxReachable={maxReachable}
+            onSelect={setStep}
+          />
+        </div>
+      }
     >
       <div className="flex flex-col gap-4 lg:gap-5">
-        {/* Heading and steps share a row on large screens to leave room for the work area. */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
-          <section aria-labelledby="certificate-heading" className="lg:shrink-0">
-            <h2
-              id="certificate-heading"
-              className="text-ds-h2 font-bold tracking-tight text-foreground"
-            >
-              Certificate Generator
-            </h2>
-            <p className="mt-1 text-base text-muted-foreground">
-              Upload, position, then export certificates.
-            </p>
-          </section>
-
-          <div className="lg:max-w-[40rem] lg:flex-1">
-            <Stepper
-              current={state.currentStep}
-              maxReachable={maxReachable}
-              onSelect={setStep}
-            />
-          </div>
-        </div>
-
         <SessionNotice />
 
         <div className="flex flex-col gap-4 lg:gap-5">

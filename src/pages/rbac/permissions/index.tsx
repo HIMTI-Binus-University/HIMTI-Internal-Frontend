@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { backendMessage, useNotification } from "@/components/notification";
-import { PageLayout, Container, ContainerHeader, EmptyState, ErrorState } from "@/components/Utils";
+import { PageLayout, Container, EmptyState, ErrorState } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -130,7 +130,8 @@ const RbacPermissionsPage = () => {
   return (
     <PageLayout
       icon={KeyRound}
-       title="Permissions"
+      title="Permissions"
+      description="Control access to internal tools and resources."
        actions={
         <Button
           size="sm"
@@ -145,12 +146,7 @@ const RbacPermissionsPage = () => {
       }
     >
         {/* Permissions list */}
-        <Container>
-          <ContainerHeader className="mb-1">Permissions</ContainerHeader>
-          <p className="mb-5 text-sm text-muted-foreground">
-            Control access to internal tools and resources.
-          </p>
-
+        <Container className="overflow-hidden">
           {isLoading && (
             <p className="text-sm text-muted-foreground">
               Loading permissions...
@@ -174,7 +170,7 @@ const RbacPermissionsPage = () => {
           )}
 
           {permissions.length > 0 && (
-          <div className="-mx-5 -mb-5 divide-y divide-border border-t border-border">
+          <div className="-m-5 divide-y divide-border">
             {permissions.map((permission) => (
               <div key={permission.id} className="flex min-h-14 items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-muted/35">
                   <div className="flex items-center gap-3 min-w-0">

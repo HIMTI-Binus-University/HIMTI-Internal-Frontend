@@ -6,9 +6,9 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { gsap, useGSAP } from "@/lib/motion"
+import { useStableChildren, withPresence } from "@/components/ui/presence"
 
-const Sheet = SheetPrimitive.Root
+const Sheet = withPresence(SheetPrimitive.Root)
 
 const SheetTrigger = SheetPrimitive.Trigger
 
@@ -20,26 +20,11 @@ const SheetOverlay = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
 >(({ className, ...props }, ref) => {
-  const overlayRef = React.useRef<React.ElementRef<typeof SheetPrimitive.Overlay>>(null)
-  React.useImperativeHandle(ref, () => overlayRef.current as React.ElementRef<typeof SheetPrimitive.Overlay>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(overlayRef.current, {
-        autoAlpha: 0,
-        duration: 0.2,
-        ease: "power2.out",
-        clearProps: "opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: overlayRef })
-
   return (
     <SheetPrimitive.Overlay
-      className={cn("fixed inset-0 z-50 bg-black/80", className)}
+      className={cn("motion-overlay fixed inset-0 z-50 bg-slate-950/55", className)}
       {...props}
-      ref={overlayRef}
+      ref={ref}
     />
   )
 })
@@ -70,32 +55,17 @@ const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
 >(({ side = "right", className, children, ...props }, ref) => {
-  const contentRef = React.useRef<React.ElementRef<typeof SheetPrimitive.Content>>(null)
-  React.useImperativeHandle(ref, () => contentRef.current as React.ElementRef<typeof SheetPrimitive.Content>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const vertical = side === "top" || side === "bottom"
-      gsap.from(contentRef.current, {
-        xPercent: vertical ? 0 : side === "left" ? -100 : 100,
-        yPercent: vertical ? side === "top" ? -100 : 100 : 0,
-        duration: 0.25,
-        ease: "power3.out",
-        clearProps: "transform",
-      })
-    })
-    return () => media.revert()
-  }, { dependencies: [side], scope: contentRef, revertOnUpdate: true })
-
+  const stableChildren = useStableChildren(children)
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
-        ref={contentRef}
-        className={cn(sheetVariants({ side }), className)}
+        ref={ref}
+        data-side={side}
+        className={cn("motion-sheet", sheetVariants({ side }), className)}
         {...props}
       >
-        {children}
+        {stableChildren}
         <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>

@@ -87,22 +87,6 @@ const SelectContent = React.forwardRef<
     portalContainer?: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Portal>["container"]
   }
 >(({ className, children, align = "start", sideOffset = 6, portalContainer, ...props }, ref) => {
-  const popupRef = React.useRef<React.ElementRef<typeof SelectPrimitive.Popup>>(null)
-  React.useImperativeHandle(ref, () => popupRef.current as React.ElementRef<typeof SelectPrimitive.Popup>)
-  useGSAP(() => {
-    const media = gsap.matchMedia()
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(popupRef.current, {
-        autoAlpha: 0,
-        y: 6,
-        duration: 0.18,
-        ease: "power3.out",
-        clearProps: "transform,opacity,visibility",
-      })
-    })
-    return () => media.revert()
-  }, { scope: popupRef })
-
   return (
     <SelectPrimitive.Portal container={portalContainer}>
       <SelectPrimitive.Positioner
@@ -112,9 +96,9 @@ const SelectContent = React.forwardRef<
         className="z-50 outline-none"
       >
         <SelectPrimitive.Popup
-          ref={popupRef}
+          ref={ref}
           className={cn(
-            "max-h-[min(20rem,var(--available-height))] min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none",
+            "motion-popover max-h-[min(20rem,var(--available-height))] min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none",
             className,
           )}
           {...props}

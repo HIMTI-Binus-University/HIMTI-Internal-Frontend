@@ -141,6 +141,7 @@ describe("Schedules API integration", () => {
     expect(mocks.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ course: "Calculus", schedule: "all" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     expect(screen.getByRole("combobox", { name: "Filter by schedule" }))
       .toHaveTextContent("All Sessions");
   });
@@ -374,10 +375,11 @@ describe("Schedules API integration", () => {
   it("sends course, schedule, type, search and pagination filters to the server", async () => {
     mocks.list.mockReturnValue(listResult([session], 7));
     renderTab();
-    fireEvent.click(screen.getByRole("button", { name: "Next sessions page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(mocks.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2, limit: 6 }),
     );
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     await selectOption("Filter by schedule", "Past Sessions");
     await selectOption("Filter by course", "Calculus");
     await selectOption("Filter by session type", "Responsi");

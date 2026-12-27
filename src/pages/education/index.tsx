@@ -125,33 +125,21 @@ const EducationPage = () => {
       icon={BookOpen}
       title="Education"
       breadcrumbs={["Education", activeTab.label]}
+      description={
+        canManage
+          ? "Manage summaries, schedules, videos, and course groups."
+          : "Write, review, and publish summaries."
+      }
+      actions={
+        canManage && (
+          <div className="flex items-center gap-2 max-sm:[&>button]:px-2">
+            <EducationRolesButton />
+            <EducationAnnouncementButton />
+          </div>
+        )
+      }
     >
       <div className="flex flex-col min-w-0 gap-4">
-        <section
-          aria-labelledby="education-heading"
-          className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
-        >
-          <div>
-            <h2
-              id="education-heading"
-              className="text-ds-h2 font-bold tracking-tight text-foreground"
-            >
-              Education
-            </h2>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground max-sm:hidden">
-              {canManage
-                ? "Manage summaries, schedules, videos, and course groups."
-                : "Write, review, and publish summaries."}
-            </p>
-          </div>
-          {canManage && (
-            <div className="flex flex-wrap items-center gap-2 lg:shrink-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
-              <EducationRolesButton />
-              <EducationAnnouncementButton />
-            </div>
-          )}
-        </section>
-
         {canManage && <>
         <div className="md:hidden">
           <label htmlFor="education-section-select" className="sr-only">

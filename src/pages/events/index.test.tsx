@@ -18,6 +18,7 @@ vi.mock("@/api/events/queries", () => ({
 }));
 vi.mock("@/components/Utils", () => ({
   Container: ({ children }: { children: React.ReactNode }) => children,
+  ContainerHeader: ({ children }: { children: React.ReactNode }) => children,
   PageLayout: ({ children }: { children: React.ReactNode }) => children,
 }));
 

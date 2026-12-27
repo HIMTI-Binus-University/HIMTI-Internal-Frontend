@@ -68,7 +68,7 @@ vi.mock("@/components/Utils", async (importOriginal) => {
   const actual = await importOriginal<typeof UtilsModule>();
   return {
     ...actual,
-    PageLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+    PageLayout: ({ title, children }: { title: string; children: React.ReactNode }) => <main><h1>{title}</h1>{children}</main>,
   };
 });
 

@@ -39,57 +39,52 @@ export default function EventGroupWorkspacePage() {
   return (
     <PageLayout
       icon={Layers3}
-      title="Event group workspace"
-      breadcrumbs={["Tools", "Event Groups", group.name]}
+      title={group.name}
+      badge={<StatusBadge status={group.status} />}
+      breadcrumbs={["Tools", "Events", group.name]}
       backTo="/events"
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Button variant="edit" asChild>
+            <Link to={`/event-groups/${group.id}/edit`}>
+              <Edit3 />
+              Edit
+            </Link>
+          </Button>
+          {group.status === "DRAFT" && (
+            <ConfirmAction
+              label="Publish event group"
+              successMessage="Event group published."
+              description={`Make "${group.name}" publicly visible. This does not publish its events.`}
+              onConfirm={() =>
+                transition.mutateAsync({ id: group.id, action: "publish" })
+              }
+            >
+              <Button disabled={transition.isPending}>Publish</Button>
+            </ConfirmAction>
+          )}
+          {group.status !== "ARCHIVED" && (
+            <ConfirmAction
+              label="Archive event group"
+              successMessage="Event group archived."
+              description={`Remove "${group.name}" from public event groups. Its events' statuses will not change.`}
+              onConfirm={() =>
+                transition.mutateAsync({ id: group.id, action: "archive" })
+              }
+            >
+              <Button variant="secondary" disabled={transition.isPending}>
+                Archive
+              </Button>
+            </ConfirmAction>
+          )}
+        </div>
+      }
     >
       <Card>
         <CardContent className="p-5">
-          <div className="flex justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold">{group.name}</h1>
-                <StatusBadge status={group.status} />
-              </div>
-              <ExpandableMarkdown className="mt-3 max-w-3xl text-sm text-muted-foreground">
-                {group.publicDescription || "No public description."}
-              </ExpandableMarkdown>
-            </div>
-            <Button variant="edit" asChild>
-              <Link to={`/event-groups/${group.id}/edit`}>
-                <Edit3 />
-                Edit
-              </Link>
-            </Button>
-          </div>
-          <div className="mt-5 flex gap-2">
-            {group.status === "DRAFT" && (
-              <ConfirmAction
-                label="Publish event group"
-                successMessage="Event group published."
-                description={`Make "${group.name}" publicly visible. This does not publish its events.`}
-                onConfirm={() =>
-                  transition.mutateAsync({ id: group.id, action: "publish" })
-                }
-              >
-                <Button disabled={transition.isPending}>Publish</Button>
-              </ConfirmAction>
-            )}
-            {group.status !== "ARCHIVED" && (
-              <ConfirmAction
-                label="Archive event group"
-                successMessage="Event group archived."
-                description={`Remove "${group.name}" from public event groups. Its events' statuses will not change.`}
-                onConfirm={() =>
-                  transition.mutateAsync({ id: group.id, action: "archive" })
-                }
-              >
-                <Button variant="secondary" disabled={transition.isPending}>
-                  Archive
-                </Button>
-              </ConfirmAction>
-            )}
-          </div>
+          <ExpandableMarkdown className="max-w-3xl text-sm text-muted-foreground">
+            {group.publicDescription || "No public description."}
+          </ExpandableMarkdown>
         </CardContent>
       </Card>
       <Card>

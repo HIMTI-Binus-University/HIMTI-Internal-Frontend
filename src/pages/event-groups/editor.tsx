@@ -61,7 +61,7 @@ export default function EventGroupEditorPage() {
       title={isEditing ? "Edit event group" : "Create event group"}
       backTo={isEditing && group ? `/event-groups/${group.id}` : "/events"}
     >
-      <form className="mx-auto max-w-4xl space-y-5" onSubmit={submit}>
+      <form className="w-full max-w-4xl space-y-5" onSubmit={submit}>
         <Card>
           <CardHeader>
             <CardTitle>Group identity</CardTitle>

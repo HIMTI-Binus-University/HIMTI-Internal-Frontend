@@ -56,23 +56,44 @@ describe("PaginationFooter", () => {
 
     expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Page 3" })).toHaveAttribute("aria-current", "page");
-    fireEvent.click(screen.getByRole("button", { name: "First page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Page 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     fireEvent.click(screen.getByRole("button", { name: "Page 4" }));
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    fireEvent.click(screen.getByRole("button", { name: "Last page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Page 5" }));
 
     expect(onPageChange.mock.calls).toEqual([[1], [2], [4], [4], [5]]);
   });
 
-  it("disables arrows at the boundaries", () => {
-    render(
-      <PaginationFooter label="Showing 1-10 of 10 users" page={1} totalPages={1} onPageChange={vi.fn()} />,
+  it("disables arrows at the boundaries and drops them for a single page", () => {
+    const props = { label: "Showing 1-10 of 20 users", onPageChange: vi.fn() };
+    const { rerender } = render(
+      <PaginationFooter {...props} page={1} totalPages={2} />,
     );
-
-    expect(screen.getByRole("button", { name: "First page" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeEnabled();
+
+    rerender(<PaginationFooter {...props} page={2} totalPages={2} />);
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Last page" })).toBeDisabled();
+
+    rerender(<PaginationFooter {...props} page={1} totalPages={1} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, "1 2 3 4 5 20"],
+    [4, "1 2 3 4 5 20"],
+    [10, "1 9 10 11 20"],
+    [17, "1 16 17 18 19 20"],
+    [20, "1 16 17 18 19 20"],
+  ])("keeps a steady set of pages around page %i", (page, expected) => {
+    render(
+      <PaginationFooter label="" page={page} totalPages={20} onPageChange={vi.fn()} />,
+    );
+    const pages = screen
+      .getAllByRole("button", { name: /^Page / })
+      .map((button) => button.textContent);
+    expect(pages.join(" ")).toBe(expected);
   });
 });

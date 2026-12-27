@@ -1,6 +1,6 @@
 import "./education-dialog.css";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, ShieldCheck } from "lucide-react";
+import { Search, ShieldCheck } from "lucide-react";
 
 import {
   useGetEducationRoles,
@@ -8,7 +8,9 @@ import {
   useRevokeEducationRole,
 } from "@/api/education/queries";
 import { backendMessage, useNotification } from "@/components/notification";
+import { PaginationFooter } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
+import { DialogPresence } from "@/components/ui/presence";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +42,7 @@ export function EducationRolesButton() {
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="h-10 gap-2"
         onClick={() => setOpen(true)}
@@ -48,7 +50,9 @@ export function EducationRolesButton() {
         <ShieldCheck aria-hidden="true" className="size-4" />
         Responsi Roles
       </Button>
-      {open && <EducationRolesModal onClose={() => setOpen(false)} />}
+      <DialogPresence>
+        {open && <EducationRolesModal onClose={() => setOpen(false)} />}
+      </DialogPresence>
     </>
   );
 }
@@ -446,37 +450,12 @@ export function EducationRolesModal({ onClose }: { onClose: () => void }) {
             )}
 
             {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
-                <span>
-                  Page {page} of {totalPages}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={page <= 1}
-                    aria-label="Previous page"
-                    onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  >
-                    <ChevronLeft aria-hidden="true" className="size-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={page >= totalPages}
-                    aria-label="Next page"
-                    onClick={() =>
-                      setPage((current) =>
-                        Math.min(totalPages, current + 1),
-                      )
-                    }
-                  >
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </Button>
-                </div>
-              </div>
+              <PaginationFooter
+                label="Assigned users"
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
             )}
           </section>
         </div>

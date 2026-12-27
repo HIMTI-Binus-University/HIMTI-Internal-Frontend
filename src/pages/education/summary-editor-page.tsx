@@ -48,6 +48,7 @@ export default function SummaryEditorPage() {
       breadcrumbs={["Summaries", isNew ? "Create" : "Editor"]}
       backTo={listUrl}
       fullHeight
+      heading={loading || !summary}
     >
       {loading ? (
         <Container><p role="status" className="p-10 text-center text-sm text-muted-foreground">Loading summary editor...</p></Container>

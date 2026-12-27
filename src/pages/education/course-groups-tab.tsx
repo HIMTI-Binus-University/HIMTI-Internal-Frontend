@@ -1,7 +1,6 @@
 import "./education-dialog.css";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
-  BookOpen,
   CalendarDays,
   ChevronRight,
   CirclePlay,
@@ -19,12 +18,14 @@ import {
   useUpdateCourseGroup,
 } from "@/api/education/queries";
 import { backendMessage, useNotification } from "@/components/notification";
-import { Container } from "@/components/Utils";
+import { Container, ContainerHeader } from "@/components/Utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DialogPresence } from "@/components/ui/presence";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -33,6 +34,7 @@ import {
 import {
   COURSE_ICON_NAMES,
   type CourseGroup,
+  type CourseGroupListResponse,
   type CourseIconName,
 } from "@/types/education";
 import { currentAcademicYear } from "./academic-years";
@@ -74,6 +76,78 @@ const DEFAULT_SYLLABUS_SUMMARIES: Record<string, string> = {
     "User-centered design principles, usability heuristics, user research, wireframing, interactive prototyping, and usability evaluation of digital interfaces.",
 };
 
+const CourseDetails = ({
+  course,
+  onEdit,
+}: {
+  course: CourseGroupListResponse["data"][number];
+  onEdit: () => void;
+}) => (
+  <DialogContent className="education-dialog max-w-lg">
+    <DialogHeader className="education-heading">
+      <DialogTitle className="pr-0">{course.name}</DialogTitle>
+      <DialogDescription>
+        {course.code || "No code"} · Academic Year {currentAcademicYear()}
+      </DialogDescription>
+    </DialogHeader>
+
+    <div className="education-body space-y-5">
+      <section aria-labelledby="course-summary-heading">
+        <h3
+          id="course-summary-heading"
+          className="text-sm font-semibold text-foreground"
+        >
+          Brief Summary
+        </h3>
+        <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+          {course.description ||
+            DEFAULT_SYLLABUS_SUMMARIES[course.name] ||
+            "Overview of topics and core competencies covered in this course from the Binus Computer Science syllabus."}
+        </p>
+      </section>
+
+      <section aria-labelledby="course-resources-heading">
+        <h3
+          id="course-resources-heading"
+          className="text-sm font-semibold text-foreground"
+        >
+          Associated Resources
+        </h3>
+        <div className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
+          {([
+            ["summaries", "Open Summaries", FileText, `summaries&course=${encodeURIComponent(course.name)}`],
+            ["schedules", "View Schedules", CalendarDays, `schedules&schedule=all&course=${encodeURIComponent(course.name)}`],
+            ["videos", "View Videos", CirclePlay, `videos&courseId=${encodeURIComponent(course.id)}`],
+          ] as const).map(([key, label, Icon, query]) => (
+            <Link
+              key={key}
+              to={`/education?tab=${query}`}
+              className="flex min-h-12 items-center gap-3 px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <Icon aria-hidden="true" className="size-4 text-primary" />
+              <span className="flex-1">{label}</span>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {course.counts?.[key] ?? "Unavailable"}
+              </span>
+              <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <div className="education-actions">
+        <DialogClose asChild>
+          <Button variant="outline">Close</Button>
+        </DialogClose>
+        <Button variant="edit" onClick={onEdit}>
+          <Pencil />
+          Edit course
+        </Button>
+      </div>
+    </div>
+  </DialogContent>
+);
+
 const CourseGroupsTab = () => {
   const notify = useNotification();
   const {
@@ -87,8 +161,7 @@ const CourseGroupsTab = () => {
   const updateMutation = useUpdateCourseGroup();
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const detailsRef = useRef<HTMLElement>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseGroup | null>(null);
@@ -97,13 +170,7 @@ const CourseGroupsTab = () => {
   const [description, setDescription] = useState("");
   const [icon, setIcon] = useState<CourseIconName | null>(null);
 
-  const selectedCourse =
-    courses.find((course) => course.id === selectedId) ?? courses[0];
-  const courseSummary = selectedCourse
-    ? selectedCourse.description ||
-      DEFAULT_SYLLABUS_SUMMARIES[selectedCourse.name] ||
-      "Overview of topics and core competencies covered in this course from the Binus Computer Science syllabus."
-    : "";
+  const detailsCourse = courses.find((course) => course.id === detailsId);
 
   const filteredCourses = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -115,15 +182,6 @@ const CourseGroupsTab = () => {
       ),
     );
   }, [courses, search]);
-
-  const selectCourse = (id: string) => {
-    setSelectedId(id);
-    // Below xl the details sit under the list, out of view.
-    if (window.matchMedia("(max-width: 1279px)").matches) {
-      detailsRef.current?.scrollIntoView({ block: "start" });
-      detailsRef.current?.focus({ preventScroll: true });
-    }
-  };
 
   const openAddCourse = () => {
     setEditingCourse(null);
@@ -159,13 +217,12 @@ const CourseGroupsTab = () => {
         });
         notify("Course updated successfully.", "success");
       } else {
-        const created = await createMutation.mutateAsync({
+        await createMutation.mutateAsync({
           name: trimmedName,
           code: code.trim() || null,
           description: description.trim() || null,
           ...(icon !== null && { icon }),
         });
-        setSelectedId(created.id);
         notify("Course added successfully.", "success");
       }
 
@@ -180,190 +237,105 @@ const CourseGroupsTab = () => {
   };
 
   return (
-    <Container className="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-ds-h4 font-semibold tracking-tight text-foreground">
-          Course Groups
-        </h2>
-        <p className="text-sm leading-5 text-muted-foreground max-sm:hidden">
-          Academic syllabus courses from Binus CS curriculum and associated
-          learning resources.
-        </p>
+    <Container className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-4 p-4 sm:p-5">
+      <ContainerHeader
+        description="Academic syllabus courses from Binus CS curriculum and associated learning resources."
+        actions={
+          <Button className="h-11 shrink-0 lg:h-9" size="sm" onClick={openAddCourse}>
+            <Plus />
+            Add course
+          </Button>
+        }
+      >
+        Course Groups
+      </ContainerHeader>
+
+      <div className="relative">
+        <label className="sr-only" htmlFor="course-group-search">
+          Search courses
+        </label>
+        <Search
+          aria-hidden="true"
+          className="absolute left-3 top-1/2 size-4 -translate-y-1/2 stroke-[1.75] text-muted-foreground"
+        />
+        <Input
+          id="course-group-search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search courses..."
+          className="h-11 pl-9 lg:h-10"
+        />
       </div>
 
-      <div className="mt-4 grid min-h-0 min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="flex min-h-0 min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap gap-2">
-            <label className="sr-only" htmlFor="course-group-search">
-              Search courses
-            </label>
-            <div className="relative min-w-40 flex-1">
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 stroke-[1.75] text-muted-foreground"
-              />
-              <Input
-                id="course-group-search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search courses..."
-                className="pl-9"
-              />
-            </div>
-            <Button
-              variant="outline"
-              onClick={openAddCourse}
-            >
-              <Plus />
-              Add course
-            </Button>
-          </div>
-
-          <EducationTable
-            caption="Course groups"
-            cards={false}
-            dense
-            minWidth=""
-            columns={["Course", "Code", "Actions"]}
-            state={
-              isLoading ? (
-                <p role="status">Loading courses...</p>
-              ) : isError ? (
-                <>
-                  <p role="alert">Could not load courses.</p>
-                  <EducationTableAction onClick={() => void refetch()}>
-                    Retry
-                  </EducationTableAction>
-                </>
-              ) : !filteredCourses.length ? (
-                <p>{courses.length ? "No courses match this search." : "No courses yet. Add a course to get started."}</p>
-              ) : null
-            }
-          >
-            {!isError && filteredCourses.map((course) => (
-              <tr key={course.id} className={course.id === selectedCourse?.id ? "bg-semantic-info-background text-primary" : undefined}>
-                <td>
-                  <button
-                    type="button"
-                    className="min-h-11 break-words text-left font-semibold underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-ring"
-                    aria-current={course.id === selectedCourse?.id ? "true" : undefined}
-                    onClick={() => selectCourse(course.id)}
-                  >
-                    {course.name}
-                  </button>
-                </td>
-                <td className="text-muted-foreground">{course.code || "No code"}</td>
-                <td>
-                  <EducationTableAction onClick={() => openEditCourse(course)} aria-label={`Edit ${course.name}`}>
-                    <Pencil aria-hidden="true" />
-                  </EducationTableAction>
-                </td>
-              </tr>
-            ))}
-          </EducationTable>
-        </div>
-
-        <section
-          ref={detailsRef}
-          tabIndex={-1}
-          aria-label="Course details"
-          className={`${isError || (courses.length && !filteredCourses.length) ? "hidden" : "flex"} min-h-0 scroll-mt-4 flex-col overflow-hidden rounded-xl border border-border outline-none`}
-        >
-          {isLoading ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              <p className="text-sm text-muted-foreground">Loading course...</p>
-            </div>
-          ) : selectedCourse ? (
+      <EducationTable
+        caption="Course groups"
+        dense
+        minWidth=""
+        columns={["Course", "Code", "Actions"]}
+        state={
+          isLoading ? (
+            <p role="status">Loading courses...</p>
+          ) : isError ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-semibold leading-7 tracking-tight text-foreground">
-                      {selectedCourse.name}
-                    </h3>
-                    <span className="rounded-md bg-semantic-info-background px-2 py-0.5 text-xs font-semibold text-primary">
-                      {selectedCourse.code || "No code"}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Academic Year {currentAcademicYear()} · Binus Computer Science Syllabus
-                  </p>
-                </div>
-              </div>
-
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-                {/* Brief Summary Section */}
-                <section
-                  aria-labelledby="course-summary-heading"
-                  className="rounded-xl border border-border bg-card p-4"
-                >
-                  <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
-                    <div className="flex items-center gap-2">
-                      <BookOpen
-                        aria-hidden="true"
-                        className="size-4 text-primary"
-                      />
-                      <h4
-                        id="course-summary-heading"
-                        className="text-sm font-semibold text-foreground"
-                      >
-                        Brief Summary
-                      </h4>
-                    </div>
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      Binus CS Syllabus
-                    </span>
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                    {courseSummary}
-                  </p>
-                </section>
-
-                {/* Associated Resources Section */}
-                <section
-                  aria-labelledby="course-resources-heading"
-                  className="space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <h4
-                      id="course-resources-heading"
-                      className="text-sm font-semibold text-foreground"
-                    >
-                      Associated Resources
-                    </h4>
-                  </div>
-                  <div className="divide-y divide-border rounded-lg border border-border">
-                    {([
-                      ["summaries", "Open Summaries", FileText, `summaries&course=${encodeURIComponent(selectedCourse.name)}`],
-                      ["schedules", "View Schedules", CalendarDays, `schedules&schedule=all&course=${encodeURIComponent(selectedCourse.name)}`],
-                      ["videos", "View Videos", CirclePlay, `videos&courseId=${encodeURIComponent(selectedCourse.id)}`],
-                    ] as const).map(([key, label, Icon, query]) => (
-                      <Link
-                        key={key}
-                        to={`/education?tab=${query}`}
-                        className="flex items-center gap-3 px-3 py-3 text-sm font-medium hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring"
-                      >
-                        <Icon aria-hidden="true" className="size-4 text-primary" />
-                        <span className="flex-1">{label}</span>
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {selectedCourse.counts?.[key] ?? "Unavailable"}
-                        </span>
-                        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              </div>
+              <p role="alert">Could not load courses.</p>
+              <EducationTableAction onClick={() => void refetch()}>
+                Retry
+              </EducationTableAction>
             </>
-          ) : (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Add a course to start connecting resources.
-              </p>
-            </div>
-          )}
-        </section>
-      </div>
+          ) : !filteredCourses.length ? (
+            <p>{courses.length ? "No courses match this search." : "No courses yet. Add a course to get started."}</p>
+          ) : null
+        }
+      >
+        {!isError && filteredCourses.map((course) => (
+          <tr
+            key={course.id}
+            className="cursor-pointer"
+            onClick={() => setDetailsId(course.id)}
+          >
+            <td>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className="min-h-11 break-words text-left font-semibold underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-ring"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setDetailsId(course.id);
+                }}
+              >
+                {course.name}
+              </button>
+            </td>
+            <td className="text-muted-foreground">{course.code || "No code"}</td>
+            <td>
+              <EducationTableAction
+                variant="edit"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openEditCourse(course);
+                }}
+                aria-label={`Edit ${course.name}`}
+              >
+                <Pencil aria-hidden="true" />
+              </EducationTableAction>
+            </td>
+          </tr>
+        ))}
+      </EducationTable>
+
+      <DialogPresence>
+        {detailsCourse && (
+          <Dialog open onOpenChange={(open) => !open && setDetailsId(null)}>
+            <CourseDetails
+              course={detailsCourse}
+              onEdit={() => {
+                setDetailsId(null);
+                openEditCourse(detailsCourse);
+              }}
+            />
+          </Dialog>
+        )}
+      </DialogPresence>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="education-dialog max-w-2xl">

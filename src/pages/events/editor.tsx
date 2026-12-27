@@ -113,7 +113,7 @@ export default function EventEditorPage() {
       title={existing ? "Edit event" : "Create event"}
       backTo={existing ? `/events/${existing.id}` : "/events"}
     >
-      <form className="mx-auto max-w-4xl space-y-5" onSubmit={submit}>
+      <form className="w-full max-w-4xl space-y-5" onSubmit={submit}>
         <Card>
           <CardHeader>
             <CardTitle>Event details</CardTitle>

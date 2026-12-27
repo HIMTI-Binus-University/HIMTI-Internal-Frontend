@@ -9,6 +9,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useExit } from "@/components/ui/presence";
 
 type Notification = {
   id: number;
@@ -41,17 +42,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }, [notification]);
   const notify: Notify = (message, variant = "success") =>
     setNotification({ id: Date.now(), message, variant });
+  const { value: shown, isClosing } = useExit(notification);
   return (
     <NotificationContext.Provider value={notify}>
       {children}
-      {notification && (
+      {shown && (
         <div
-          key={notification.id}
-          role={notification.variant === "error" ? "alert" : "status"}
-          aria-live={notification.variant === "error" ? "assertive" : "polite"}
-          className={`fixed right-4 top-4 z-[100] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-lg border px-4 py-3 shadow-lg sm:max-w-md ${notification.variant === "success" ? "border-semantic-success-border bg-semantic-success-background text-semantic-success" : "border-semantic-danger-border bg-semantic-danger-background text-semantic-danger"}`}
+          key={shown.id}
+          role={isClosing ? undefined : shown.variant === "error" ? "alert" : "status"}
+          aria-live={shown.variant === "error" ? "assertive" : "polite"}
+          aria-hidden={isClosing || undefined}
+          data-state={isClosing ? "closed" : "open"}
+          className={`motion-toast fixed right-4 top-4 z-[100] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-lg border px-4 py-3 shadow-lg sm:max-w-md ${shown.variant === "success" ? "border-semantic-success-border bg-semantic-success-background text-semantic-success" : "border-semantic-danger-border bg-semantic-danger-background text-semantic-danger"}`}
         >
-          <p className="text-sm font-medium">{notification.message}</p>
+          <p className="text-sm font-medium">{shown.message}</p>
           <Button
             type="button"
             size="icon"

@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { backendMessage, useNotification } from "@/components/notification";
+import type { ButtonProps } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -22,6 +23,7 @@ export function ConfirmAction({
   successMessage = `${label} succeeded.`,
   notify = true,
   confirmationText,
+  variant,
 }: {
   children: ReactElement;
   label: string;
@@ -30,6 +32,8 @@ export function ConfirmAction({
   successMessage?: string;
   notify?: boolean;
   confirmationText?: string;
+  /** The confirm button's color. */
+  variant?: ButtonProps["variant"];
 }) {
   const showNotification = useNotification();
   const [open, setOpen] = useState(false);
@@ -74,6 +78,7 @@ export function ConfirmAction({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction
+            variant={variant}
             disabled={
               pending ||
               Boolean(confirmationText && confirmation !== confirmationText)

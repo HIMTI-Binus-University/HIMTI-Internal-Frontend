@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  BriefcaseBusiness,
   CalendarDays,
   Check,
   Copy,
@@ -26,14 +25,17 @@ import {
 } from "@/api/link-workspaces/queries";
 import { useGetMe } from "@/api/auth/queries";
 import { useGetUrlList } from "@/api/url-shortener/queries";
+import { DialogPresence } from "@/components/ui/presence";
 import {
   Container,
   EmptyState,
+  ContainerHeader,
   PageLayout,
   PaginationFooter,
   SearchField,
 } from "@/components/Utils";
 import { useNotification } from "@/components/notification";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,7 +64,6 @@ import { formatUrlCreatedAt, linkErrorMessage } from "@/utils/url-shortener";
 import { QRCodeDialog } from ".";
 import { ConfirmDialog } from "./confirm-dialog";
 import {
-  paginationClass,
   scrollableDialog,
   workspaceActionsClass,
 } from "./layout-classes";
@@ -141,7 +142,42 @@ export function WorkspaceLinksView({
     <PageLayout
       icon={Link2}
       title={current?.name ?? "Link workspace"}
-      actions={<div className={workspaceActionsClass}>{workspaceSwitcher}</div>}
+      description={
+        current &&
+        (current.description || "A shared home for your team's short links.")
+      }
+      badge={
+        current && (
+          <Badge variant="info">
+            {isAdmin && !role ? "ADMIN" : (role ?? "MEMBER")}
+          </Badge>
+        )
+      }
+      actions={
+        <div className={workspaceActionsClass}>
+          {workspaceSwitcher}
+          {current && canEditLinks && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAttachOpen(true)}
+            >
+              <Paperclip /> Attach personal
+            </Button>
+          )}
+          {current && canEditLinks && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus /> Create link
+            </Button>
+          )}
+        </div>
+      }
     >
       {!current && workspace.isError ? (
         <LoadError
@@ -154,61 +190,12 @@ export function WorkspaceLinksView({
       ) : (
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-6">
-            <section className="relative overflow-hidden rounded-xl border border-brand-secondary-2 bg-card p-5 shadow-sm">
-              <div className="absolute inset-y-0 right-0 w-40 bg-gradient-to-l from-blue-50 to-transparent" />
-              <div className="relative flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="mb-2 flex items-center gap-2">
-                    <BriefcaseBusiness className="h-5 w-5 text-primary" />
-                    <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
-                      {isAdmin && !role ? "ADMIN" : (role ?? "MEMBER")}
-                    </span>
-                  </div>
-                  <h2 className="text-xl font-bold [overflow-wrap:anywhere]">
-                    {current.name}
-                  </h2>
-                  <p className="mt-1 max-w-2xl [overflow-wrap:anywhere] text-sm text-muted-foreground">
-                    {current.description ||
-                      "A shared home for your team's short links."}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {canEditLinks && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setAttachOpen(true)}
-                    >
-                      <Paperclip /> Attach personal
-                    </Button>
-                  )}
-                  {canEditLinks && (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEditing(null);
-                        setFormOpen(true);
-                      }}
-                    >
-                      <Plus /> Create link
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </section>
-
             <Container>
-              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold">
-                    Shared links{links.data && ` (${links.data.length})`}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Everyone in this workspace can access these links.
-                  </p>
-                </div>
-                {canManage && (
-                  <div className="flex gap-2">
+              <ContainerHeader
+                className="mb-5"
+                description="Everyone in this workspace can access these links."
+                actions={canManage && (
+                  <>
                     <Button
                       size="sm"
                       variant="outline"
@@ -226,9 +213,11 @@ export function WorkspaceLinksView({
                     >
                       Archive
                     </Button>
-                  </div>
+                  </>
                 )}
-              </div>
+              >
+                Shared links{links.data && ` (${links.data.length})`}
+              </ContainerHeader>
               <SearchField
                 id="workspace-link-search"
                 label="Search workspace links"
@@ -345,7 +334,7 @@ export function WorkspaceLinksView({
                     );
                   })}
                   {totalPages > 1 && (
-                    <div className={paginationClass}>
+                    <div className="-mx-5 border-t border-border px-5 pt-4">
                       <PaginationFooter
                         label={`Page ${page} of ${totalPages}`}
                         page={page}
@@ -369,39 +358,45 @@ export function WorkspaceLinksView({
         </div>
       )}
 
-      {formOpen && (
-        <LinkFormDialog
-          title={editing ? "Edit shared link" : "Create shared link"}
-          description="This link is available to everyone in the workspace."
-          submitLabel={editing ? "Save changes" : "Create link"}
-          initial={editing?.url}
-          onSubmit={async (values) => {
-            if (editing) {
-              await updateLink.mutateAsync({ id: editing.id, ...values });
-              notify("Link updated.");
-            } else {
-              await createLink.mutateAsync(values);
-              notify("Link created.");
-            }
-          }}
-          onClose={() => {
-            setFormOpen(false);
-            setEditing(null);
-          }}
-        />
-      )}
-      {current && workspaceFormOpen && (
-        <WorkspaceFormDialog
-          workspace={current}
-          onClose={() => setWorkspaceFormOpen(false)}
-        />
-      )}
-      {attachOpen && (
-        <AttachLinkDialog
-          workspaceId={workspaceId}
-          onClose={() => setAttachOpen(false)}
-        />
-      )}
+      <DialogPresence>
+        {formOpen && (
+          <LinkFormDialog
+            title={editing ? "Edit shared link" : "Create shared link"}
+            description="This link is available to everyone in the workspace."
+            submitLabel={editing ? "Save changes" : "Create link"}
+            initial={editing?.url}
+            onSubmit={async (values) => {
+              if (editing) {
+                await updateLink.mutateAsync({ id: editing.id, ...values });
+                notify("Link updated.");
+              } else {
+                await createLink.mutateAsync(values);
+                notify("Link created.");
+              }
+            }}
+            onClose={() => {
+              setFormOpen(false);
+              setEditing(null);
+            }}
+          />
+        )}
+      </DialogPresence>
+      <DialogPresence>
+        {current && workspaceFormOpen && (
+          <WorkspaceFormDialog
+            workspace={current}
+            onClose={() => setWorkspaceFormOpen(false)}
+          />
+        )}
+      </DialogPresence>
+      <DialogPresence>
+        {attachOpen && (
+          <AttachLinkDialog
+            workspaceId={workspaceId}
+            onClose={() => setAttachOpen(false)}
+          />
+        )}
+      </DialogPresence>
       <QRCodeDialog url={qrUrl} onClose={() => setQrUrl(null)} />
       <ConfirmDialog
         open={archiveOpen}

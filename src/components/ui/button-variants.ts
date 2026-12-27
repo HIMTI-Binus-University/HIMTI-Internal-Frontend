@@ -15,6 +15,10 @@ const buttonVariants = cva(
           "border border-semantic-warning bg-card text-semantic-warning hover:bg-semantic-warning-background active:bg-semantic-warning-background/80",
         delete:
           "border border-semantic-danger bg-card text-semantic-danger hover:bg-semantic-danger-background active:bg-semantic-danger-background/80",
+        publish:
+          "border border-semantic-success bg-card text-semantic-success hover:bg-semantic-success-background active:bg-semantic-success-background/80",
+        success:
+          "bg-semantic-success text-white hover:bg-semantic-success/90 active:bg-semantic-success/80",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:

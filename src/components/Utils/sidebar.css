@@ -4,7 +4,7 @@
   --sidebar-gutter: 20px;
   --sidebar-nav-inset: 16px;
   --sidebar-group-gap: 20px;
-  --sidebar-link-gap: 4px;
+  --sidebar-link-gap: 6px;
   --page-bar-height: 0px;
   --sidebar-duration: 310ms;
   --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -95,7 +95,7 @@
   .dashboard-layout {
     --sidebar-nav-inset: 12px;
     --sidebar-group-gap: 12px;
-    --sidebar-link-gap: 0px;
+    --sidebar-link-gap: 4px;
   }
 
   .sidebar-nav {
@@ -305,41 +305,35 @@
 
 @media (width < 1024px) {
   .page-top {
+    min-height: 57px;
     margin: -24px -24px 24px;
     padding: 6px 24px;
     border-bottom: 1px solid hsl(var(--border));
     background: hsl(var(--card));
   }
 
-  .page-title-bar {
-    min-height: 44px;
+  /* Lines the icons at both ends up with the page's content. */
+  .page-menu-button {
+    margin-right: -11px;
   }
 
-  /* Lines the menu icon up with the page's content. */
-  .page-menu-button {
-    margin-left: -11px;
+  .page-back-button {
+    margin-left: -12px;
   }
 }
 
-/* Phones keep only the title in the bar and give the page's buttons their own
-   row under it, which scrolls away with the page. */
+/* Phones give the page's buttons their own full-width row. */
 @media (width < 640px) {
-  header.page-top {
-    display: contents;
+  .page-top {
+    margin: -16px -16px 20px;
+    padding-inline: 16px;
   }
 
-  .page-title-bar {
-    min-height: 57px;
-    margin: -16px -16px 16px;
-    padding: 6px 16px;
-    border-bottom: 1px solid hsl(var(--border));
-    background: hsl(var(--card));
+  .page-back-button {
+    padding-left: 12px;
   }
 
-  .page-actions {
-    margin-bottom: 16px;
-  }
-
+  .page-actions,
   :where(.page-actions > *) {
     width: 100%;
   }
@@ -360,8 +354,7 @@
     --page-bar-height: 57px;
   }
 
-  .page-top,
-  .page-title-bar {
+  .page-top {
     position: sticky;
     top: 0;
     z-index: 20;

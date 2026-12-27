@@ -59,6 +59,7 @@ beforeEach(() => {
 describe("VideosTab", () => {
   it("uses the course from a deep link and lets the user clear it", () => {
     render(<VideosTab />, "/education?tab=videos&courseId=course-1");
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     const filter = screen.getByLabelText("Filter videos by course");
     expect(filter).toHaveValue("course-1");
     expect(mocks.videos).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: "course-1", page: 1 }));
@@ -94,6 +95,7 @@ describe("VideosTab", () => {
     expect(screen.getByText("Limits review")).toBeInTheDocument();
     expect(screen.getByText("Responsi")).toBeInTheDocument();
     expect(screen.getByText("Draft", { selector: "span" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     fireEvent.change(screen.getByLabelText("Filter videos by course"), { target: { value: "course-1" } });
     fireEvent.change(screen.getByLabelText("Filter videos by status"), { target: { value: "PUBLISHED" } });
     expect(mocks.videos).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: "course-1", status: "PUBLISHED", page: 1 }));
@@ -203,7 +205,7 @@ describe("VideosTab", () => {
     }));
     mocks.remove.mockImplementation(async () => { removed = true; });
     const { rerender } = render(<VideosTab />);
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete Limits recording" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete video" }));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("video-1"));
