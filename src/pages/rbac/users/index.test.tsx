@@ -128,8 +128,6 @@ describe("UsersPage", () => {
     expect(screen.queryByRole("columnheader", { name: "Personal email" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Phone / LINE" })).not.toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Account state" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Sort" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Status" })).toBeInTheDocument();
     expect(screen.getByText("Ayu Pratama")).toBeInTheDocument();
     expect(screen.getByText("ayu@example.com")).toBeInTheDocument();
     expect(screen.getByText("Student")).toBeInTheDocument();
@@ -184,11 +182,13 @@ describe("UsersPage", () => {
     }
   });
 
-  it("keeps secondary filters behind progressive disclosure", () => {
+  it("keeps every filter behind one button", () => {
     renderPage();
 
     expect(screen.queryByText("Outlook verification")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByRole("combobox", { name: "Sort" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeInTheDocument();
     expect(screen.getByText("Member type")).toBeInTheDocument();
     expect(screen.getByText("Outlook verification")).toBeInTheDocument();
     expect(screen.getByText("Registration")).toBeInTheDocument();
