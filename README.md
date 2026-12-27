@@ -52,7 +52,7 @@ sites.
 | [HIMTI-Registration-Frontend](https://github.com/HIMTI-Binus-University/HIMTI-Registration-Frontend) | Where members join and register for events | 3001 |
 | [HIMTI-Election](https://github.com/HIMTI-Binus-University/HIMTI-Election) | Voting site | 3002 |
 | [Education-Frontend](https://github.com/HIMTI-Binus-University/Education-Frontend) | Public summaries, schedules and videos | 3003 |
-| [HIMTI-KIT-Frontend](https://github.com/HIMTI-Binus-University/HIMTI-KIT-Frontend) | Public learning materials and software | see its README |
+| [HIMTI-KIT-Frontend](https://github.com/HIMTI-Binus-University/HIMTI-KIT-Frontend) | Public learning materials and software | 3001, so not at the same time as registration |
 
 Things that surprise newcomers:
 
@@ -91,24 +91,25 @@ npm ci
 cp .env.example .env
 ```
 
-**2. Fill in the backend's `.env`.** Change these lines and leave the rest as it
-is:
+**2. Fill in the backend's `.env`.** Make sure these lines look like this, and
+leave the rest as it is:
 
 ```dotenv
 NODE_ENV=development
 ENABLE_DEV_AUTO_LOGIN=true
 BETTER_AUTH_SECRET=<output of: openssl rand -base64 32>
-RESEND_API_KEY=not-used-locally
+RESEND_API_KEY=re_local_placeholder
+PRIVATE_UPLOAD_ROOT=.private-uploads
 ```
 
 `RESEND_API_KEY` only needs some text to start. Emails are not sent without a real
-key. The other empty values can wait: the comments in that file and the backend's
-README explain them.
+key. The other empty values can wait: "Environment variables" in the backend's
+README explains them.
 
 **3. Create the database.** These match the defaults in the backend's `.env`:
 
 ```bash
-psql -U postgres -c "CREATE USER himtiadmin WITH PASSWORD 'himtiadmin'"
+psql -U postgres -c "CREATE ROLE himtiadmin LOGIN CREATEDB PASSWORD 'himtiadmin'"
 psql -U postgres -c 'CREATE DATABASE "himti-internal" OWNER himtiadmin'
 npx prisma generate
 npx prisma migrate deploy
@@ -146,7 +147,8 @@ cd HIMTI-Internal-Backend
 cp .env.example .env
 ```
 
-**2. Fill in the backend's `.env`** exactly as in step 2 above.
+**2. Fill in the backend's `.env`** as in step 2 above, but leave
+`PRIVATE_UPLOAD_ROOT` as it is.
 
 **3. Start the backend.** This also creates the database and its basic data:
 
@@ -168,8 +170,7 @@ docker compose up --build -d
 `"status":"ok"`. Then open http://localhost:3000 and choose **Development System
 login**. The first page load can take half a minute.
 
-The code is shared with the container, so edits need no rebuild. On Windows, see
-[Common problems](#common-problems) if they do not show up.
+The code is shared with the container, so edits show up in the browser as you save.
 
 ## Environment variables
 
@@ -210,9 +211,9 @@ that `.env`, restart the backend: stop and start `npm run dev`, or run
 **With Google.** Create an OAuth client of type "Web application" in the Google
 Cloud console, with `http://localhost:8000/api/auth/callback/google` as a redirect
 address. Put its values in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the
-backend's `.env`. A new account has no access yet: follow "Development User
-Access" in the backend's README to finish its registration and give it the `Admin`
-role.
+backend's `.env`. A new account has no access yet: follow "Second option: your own
+Google account" under "Signing in locally" in the backend's README to finish its
+registration and give it the `Admin` role.
 
 ## Commands
 
@@ -265,12 +266,11 @@ Tests sit next to the code they cover and end in `.test.ts` or `.test.tsx`.
 
 To add a page, create a folder in `src/pages/` and add it to
 `src/config/routes.ts`. Give it a `group` to show it in the sidebar, and an icon
-in `src/components/Utils/Sidebar.tsx`. A new permission must also exist in the
-backend.
+in `src/components/Utils/Sidebar.tsx`. A new permission must also be
+added to the backend, in `prisma/seedPermissions.ts`.
 
-When the backend's API changes, run `npm run contract:openapi` and
-`npm run contract:types` in the backend folder. Then copy its
-`src/generated/openapi.ts` over the same file here.
+When the backend's API changes, run `npm run contract:generate` in the backend
+folder. Then copy its `src/generated/openapi.ts` over the same file here.
 
 ## Branches and releases
 
@@ -304,6 +304,5 @@ revert the change on `main` and push, then bring the revert into `dev` too.
 | Sent to `/complete-registration` | The account has not finished registration, or its BINUS email is not confirmed |
 | Admin pages show "Page not found" or a short link error | `VITE_LINK_APP_URL` matches the host you are on. Locally, use `http://localhost:3000` with the port |
 | `npm ci` warns about an unsupported engine | Harmless for `@zxing/library`. If it names this project, switch to the Node.js version in `.nvmrc` |
-| Edits do not show up with Docker on Windows | The container is not told about changes in a Windows folder. Run `docker compose restart app`, or keep the project inside WSL |
 | The backend does not start because port 5432 is taken | Another PostgreSQL is running. Set `DB_PORT=5433` in the backend's `.env` and start it again |
 | Docker cannot find a new package | Start with `docker compose up --build -d -V` |
