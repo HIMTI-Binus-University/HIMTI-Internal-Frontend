@@ -1,262 +1,308 @@
-# HIMTI Internal Frontend
+# HIMTI Internal Tools (Admin)
 
-React web application for HIMTI Binus University's internal administration
-platform. It provides authenticated tools for membership, access control,
-events, and links while also serving the public landing and short-link routes.
+## What this is
 
-## Features
+The internal admin website of HIMTI, the computer science student association at
+BINUS University. HIMTI committee members and administrators use it to run
+events, elections, learning content and membership. Everyone else only meets it
+when they open a HIMTI short link. It is a React and TypeScript app built with
+Vite.
 
-- Public landing page and Google OAuth sign-in
-- Registration-completion access flow
-- User directory, member details, filtering, summaries, and export
-- Role and permission administration
-- Membership period and registration-resource management
-- Event and sub-event creation, editing, ordering, and workspaces
-- URL shortening and click-management tools
-- Shared link workspaces with member and link administration
-- Dedicated short-link host behavior and local `/link/:shortCode` routes
-- Responsive reusable UI components, markdown rendering, and accessible dialogs
+| | Address | Updated by |
+| --- | --- | --- |
+| Live site | https://admin.himtibinus.or.id | pushing to `main` |
+| Test site | https://dev-admin.himtibinus.or.id | pushing to `dev` |
 
-### Event Feature Status
+## What it does
 
-Event administration uses the backend API, including event editing, lifecycle
-transitions, organizers, registration settings, packages, registrations, and
-attendance. Authenticated event workflows require the running backend.
+After signing in, people see only the tools their role allows.
 
-## Stack
+| Tool | Address | What it is for |
+| --- | --- | --- |
+| Education | `/education` | Summaries, schedules, videos and course groups. Summaries have their own editor at `/education/summaries/:id` |
+| HIMTI KIT | `/himti-kit` | Learning materials, software directory, TECHNO attendees and the look of the HIMTI KIT site |
+| Elections | `/elections` | Create elections, manage candidates and schedules, open, close and publish |
+| Certificates | `/certificates/generator` | Make a batch of certificates from a template and a list of names. Runs fully in the browser |
+| Events | `/events`, `/event-groups/:eventGroupId` | Events and event groups, organizers, registration forms, packages, payments and attendance |
+| Short links | `/url-shortener` | Personal short links and shared link workspaces |
+| Batch | `/batches` | Membership periods and their registration resources |
+| Users, roles, permissions | `/rbac/users`, `/rbac/roles`, `/rbac/permissions` | Who can use what |
 
-- Node.js `22.22.2` and npm `10.9.7`
-- React 18, TypeScript, Vite 6
-- React Router and TanStack Query
-- Axios and Better Auth
-- Tailwind CSS, Radix UI, Base UI, and GSAP
-- Vitest and Testing Library
-- Nginx for the production container
+Pages that need no permission: `/` and `/login` (sign in), `/auth/error`,
+`/complete-registration` (sends unfinished members to the registration site) and
+`/link/:shortCode` (opens a short link).
 
-## Prerequisites
+## How it fits together
 
-For native development:
-
-- Node.js `22.22.2`
-- npm `10.9.7`
-- A running HIMTI Internal backend for authenticated features
-
-Using `nvm` is recommended:
-
-```bash
-nvm install
-nvm use
-npm --version
+```text
+Admin (this repo) ─┐
+Registration ──────┤
+Election ──────────┼──> HIMTI-Internal-Backend ──> PostgreSQL
+HIMTI KIT ─────────┤
+Education ─────────┘
 ```
 
-For containerized development, install Docker Engine with Docker Compose v2.
+Every site uses the same backend. What is edited here appears on the public
+sites.
 
-## Environment
+| Project | What it is | Local port |
+| --- | --- | --- |
+| This repository | Internal admin site | 3000 |
+| [HIMTI-Internal-Backend](https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend) | API, accounts and data. **Required** | 8000 |
+| [HIMTI-Registration-Frontend](https://github.com/HIMTI-Binus-University/HIMTI-Registration-Frontend) | Where members join and register for events | 3001 |
+| [HIMTI-Election](https://github.com/HIMTI-Binus-University/HIMTI-Election) | Voting site | 3002 |
+| [Education-Frontend](https://github.com/HIMTI-Binus-University/Education-Frontend) | Public summaries, schedules and videos | 3003 |
+| [HIMTI-KIT-Frontend](https://github.com/HIMTI-Binus-University/HIMTI-KIT-Frontend) | Public learning materials and software | 3001, so not at the same time as registration |
 
-Create a local environment file:
+Things that surprise newcomers:
+
+- **There is no server code or database here.** The browser talks straight to the
+  backend, which holds accounts, permissions and data. The certificate generator
+  is the exception: it runs fully in the browser.
+- **The backend accepts this site only from addresses it knows.** On your computer
+  that means `http://localhost:3000`. Elsewhere the site opens, but sign-in may fail.
+- **One app serves two addresses.** `link.himtibinus.or.id` runs this same app, but
+  there it only opens short links.
+- **Settings are fixed when the site is built.** Changing an address on the live
+  site needs a new release.
+- **Permissions come from the backend.** This site reads them after sign-in to
+  decide which tools to show.
+
+## Before you start
+
+- Git. On Windows, run the commands below in Git Bash.
+- The backend, [HIMTI-Internal-Backend](https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend).
+  **It must be running**, or nobody can sign in. Both quick starts begin with it.
+- Without Docker: Node.js 22.22.2 (the version in `.nvmrc`), which comes with npm
+  10.9.7, and PostgreSQL 17 for the backend.
+- With Docker: Docker with Compose v2. Nothing else.
+- Free ports: 3000 for this site, 8000 for the backend, 5432 for the database.
+
+The other HIMTI sites are not needed.
+
+## Quick start without Docker
+
+**1. Get the backend.**
 
 ```bash
+git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend.git
+cd HIMTI-Internal-Backend
+npm ci
 cp .env.example .env
 ```
 
-| Variable | Purpose |
-| --- | --- |
-| `VITE_API_BASE_URL` | Backend origin, normally `http://localhost:8000` |
-| `VITE_ADMIN_APP_URL` | Internal frontend origin |
-| `VITE_LINK_APP_URL` | Dedicated short-link origin; use the frontend origin locally |
-| `VITE_OFOG_URL` | External OFOG application origin |
-| `VITE_REGISTRATION_APP_URL` | Registration application origin |
-| `VITE_LOCAL_LINK_BASE_PATH` | Absolute local path used for short links |
-| `FRONTEND_PORT` | Local Docker host port; defaults to `3000` |
+**2. Fill in the backend's `.env`.** Make sure these lines look like this, and
+leave the rest as it is:
 
-Every `VITE_*` value is public browser configuration and must never contain
-secrets. For native Vite development, restart the dev server after changing
-`.env`. For Docker development, recreate the service with
-`docker compose up -d --force-recreate app` so Compose reloads the environment.
-Production values are embedded at build time; rebuild the Nginx image after
-changing them.
+```dotenv
+NODE_ENV=development
+ENABLE_DEV_AUTO_LOGIN=true
+BETTER_AUTH_SECRET=<output of: openssl rand -base64 32>
+RESEND_API_KEY=re_local_placeholder
+PRIVATE_UPLOAD_ROOT=.private-uploads
+```
 
-The backend must allow the exact frontend origin with credentialed CORS. Better
-Auth and Google OAuth must also trust the served origin and callback URL.
+`RESEND_API_KEY` only needs some text to start. Emails are not sent without a real
+key. The other empty values can wait: "Environment variables" in the backend's
+README explains them.
 
-## Run Locally Without Docker
-
-1. Install the exact locked dependencies:
-
-   ```bash
-   npm ci
-   ```
-
-2. Start the Vite development server:
-
-   ```bash
-   npm run dev
-   ```
-
-3. Open `http://localhost:3000`.
-
-The application can render public routes without the backend, but login and all
-protected tools require the backend at `VITE_API_BASE_URL`.
-
-## Run With Docker
-
-Run these commands from this repository's frontend directory. The default
-`docker-compose.yml` builds the Dockerfile's `development` target and runs Vite
-with the source mounted into `/app`, providing hot module replacement (HMR):
+**3. Create the database.** These match the defaults in the backend's `.env`:
 
 ```bash
+psql -U postgres -c "CREATE ROLE himtiadmin LOGIN CREATEDB PASSWORD 'himtiadmin'"
+psql -U postgres -c 'CREATE DATABASE "himti-internal" OWNER himtiadmin'
+npx prisma generate
+npx prisma migrate deploy
+npm run seed
+```
+
+**4. Start the backend** and leave it running:
+
+```bash
+npm run dev
+```
+
+**5. Start this site** in a second terminal, in the folder that holds
+`HIMTI-Internal-Backend`:
+
+```bash
+git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Frontend.git
+cd HIMTI-Internal-Frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+**6. Check that it works.** `curl http://localhost:8000/api/health` answers with
+`"status":"ok"`. Then open http://localhost:3000 and choose **Development System
+login**. The admin tools appear. Edits show up in the browser as you save.
+
+## Quick start with Docker
+
+**1. Get the backend.**
+
+```bash
+git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Backend.git
+cd HIMTI-Internal-Backend
+cp .env.example .env
+```
+
+**2. Fill in the backend's `.env`** as in step 2 above, but leave
+`PRIVATE_UPLOAD_ROOT` as it is.
+
+**3. Start the backend.** This also creates the database and its basic data:
+
+```bash
+docker compose up --build -d
+```
+
+**4. Start this site:**
+
+```bash
+cd ..
+git clone https://github.com/HIMTI-Binus-University/HIMTI-Internal-Frontend.git
+cd HIMTI-Internal-Frontend
 cp .env.example .env
 docker compose up --build -d
-docker compose ps
 ```
 
-Open `http://localhost:3000`. `docker compose build` only builds the development
-image; it does not start Vite or any containers. The optional explicit invocation
-`docker compose -f docker-compose.dev.yml up --build -d` has the same behavior.
+**5. Check that it works.** `curl http://localhost:8000/api/health` answers with
+`"status":"ok"`. Then open http://localhost:3000 and choose **Development System
+login**. The first page load can take half a minute.
 
-Each repository has its own Compose project; there is no aggregate workspace
-Compose file. Start each app separately with `docker compose up --build -d` from
-its Compose directory:
+The code is shared with the container, so edits show up in the browser as you save.
 
-| Application | Public local origin |
-| --- | --- |
-| Internal frontend (this directory) | `http://localhost:3000` |
-| Registration frontend (`himti-regis`) | `http://localhost:3001` |
-| Election frontend (`himti-election`) | `http://localhost:3002` |
-| Internal backend (sibling backend directory) | `http://localhost:8000` |
+## Environment variables
 
-This frontend does not start the backend. Backend startup applies migrations and
-safely seeds the database automatically. Follow the backend README for its admin
-and Google OAuth setup. Browser configuration uses these public origins, not
-Docker service names. Keep backend CORS, trusted origins, and Google callback
-settings aligned with the served URLs.
+These are this site's settings, in `.env`. The file is for your computer only and
+is never committed. None of them is a secret, and none may become one: `VITE_`
+values are built into the public website. The values in `.env.example` work as they
+are with a local backend.
 
-View logs or stop the frontend:
+| Name | Required | Default | Example | What it does | Without it |
+| --- | --- | --- | --- | --- | --- |
+| `VITE_API_BASE_URL` | Yes | None | `http://localhost:8000` | Address of the backend, without `/api` | Blank page |
+| `VITE_ADMIN_APP_URL` | Yes | None | `http://localhost:3000` | Address of this site, used to build short links | Blank page |
+| `VITE_LINK_APP_URL` | Yes | None | `http://localhost:3000` | Address of the short link site. On that host the app only opens short links, so locally keep the port in the value | Blank page |
+| `VITE_OFOG_URL` | Yes | None | `https://ofog.himtibinus.or.id` | Where `/link` goes when there is no short code | Blank page |
+| `VITE_LOCAL_LINK_BASE_PATH` | Yes | None | `/link` | Path for short links on this site. Keep `/link`, the page address is fixed in the code | Blank page |
+| `VITE_REGISTRATION_APP_URL` | No | Local, test or live registration site, chosen from the address in the browser | `http://localhost:3001` | Where members who have not finished signing up are sent | The default is used |
+| `VITE_EDUCATION_COLLABORATION_URL` | No | Empty, so off | `ws://localhost:8000/api/internal/education/collaboration` | Lets several people edit a summary at once. The backend must support it and have `EDUCATION_COLLABORATION=true` | No live editing. Normal editing still works |
+| `FRONTEND_PORT` | No | `3000` | `3000` | Port on your computer, used only by Docker | The default is used |
 
-```bash
-docker compose logs -f app
-docker compose down
-```
+With Docker, the required ones fall back to the examples above, so a missing value
+only gives a blank page without Docker. `docker-compose.prod.yml` does not pass
+`VITE_EDUCATION_COLLABORATION_URL`, so live editing is off there.
 
-The anonymous `/app/node_modules` volume isolates container dependencies from
-the host. After changing `package.json` or `package-lock.json`, rebuild and renew
-that volume:
+After changing `.env`, restart `npm run dev`. With Docker, run
+`docker compose up -d --force-recreate app`. The live and test sites take their
+values from the release workflow, not from `.env`. The backend has its own
+settings, listed in its README.
 
-```bash
-docker compose up --build -d --renew-anon-volumes
-```
+## Signing in locally
 
-### Opt-in Production Container
+**Fastest, without Google.** With `NODE_ENV=development` and
+`ENABLE_DEV_AUTO_LOGIN=true` in the backend's `.env`, as in the quick starts, the
+sign-in page shows **Development System login**. It signs in as a local
+administrator with every tool. Use it only on your own computer. After changing
+that `.env`, restart the backend: stop and start `npm run dev`, or run
+`docker compose up -d` in its folder.
 
-Stop development first because both configurations use host port `3000`:
-
-```bash
-docker compose down
-docker compose -f docker-compose.prod.yml up --build -d
-curl http://localhost:3000/healthz
-docker compose -f docker-compose.prod.yml logs -f app
-docker compose -f docker-compose.prod.yml down
-```
-
-`docker-compose.prod.yml` retains the production build served by Nginx. It has no
-source mount or HMR; source and environment changes require an image rebuild.
-Nginx's SPA fallback serves nested routes such as `/events` on refresh.
+**With Google.** Create an OAuth client of type "Web application" in the Google
+Cloud console, with `http://localhost:8000/api/auth/callback/google` as a redirect
+address. Put its values in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the
+backend's `.env`. A new account has no access yet: follow "Second option: your own
+Google account" under "Signing in locally" in the backend's README to finish its
+registration and give it the `Admin` role.
 
 ## Commands
 
-| Command | Purpose |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Start Vite on port `3000` |
-| `npm run build` | Type-check and create a production build |
-| `npm run build:dev` | Build using Vite development mode |
-| `npm run build:staging` | Build using Vite staging mode |
-| `npm run preview` | Preview `dist/`, normally on port `4173` |
-| `npm test` | Run Vitest once |
-| `npm run lint` | Run ESLint with zero warnings allowed |
+| `npm run dev` | Start the site on port 3000 |
+| `npx tsc --noEmit` | Check types |
+| `npm run lint` | Check code rules. Warnings also fail |
+| `npm test` | Run all tests once. Needs no backend and no `.env` |
+| `npx vitest run src/config` | Run only the tests in one folder |
+| `npm run build` | Check types and build the production files in `dist/` |
+| `npm run build:dev`, `npm run build:staging` | Same, with `.env.development` or `.env.staging` on top of `.env`, if you have one |
+| `npm run preview -- --port 3000` | Serve `dist/`. Stop the dev server first |
 
-Vite modes use their corresponding `.env.<mode>` files when present. The base
-`.env` is sufficient for the standard local and production commands.
+With Docker:
 
-## Project Structure
+| Command | What it does |
+| --- | --- |
+| `docker compose logs -f app` | Watch the output, Ctrl+C to leave |
+| `docker compose restart app` | Restart the site |
+| `docker compose up --build -d -V` | Start again after packages changed |
+| `docker compose down` | Stop |
+| `docker compose -f docker-compose.prod.yml up --build -d` | Try the production version. Stop the development one first |
+| `curl http://localhost:3000/healthz` | Check the production version. It answers `ok` |
+| `docker compose -f docker-compose.prod.yml down` | Stop the production version |
 
-```text
-src/api/                 TanStack Query API hooks grouped by feature
-src/components/          Shared layout, feature, and UI components
-src/config/              Runtime configuration, routes, Axios, and React Query
-src/constants/           API paths and query keys
-src/hooks/               Feature hooks
-src/pages/               Route-level screens grouped by feature
-src/types/               Shared application and API types
-src/utils/               Formatting, auth, URL, and registration helpers
-src/App.tsx              Route rendering and protection
-src/main.tsx             Browser entry point and providers
-```
+This repository has no database. Database commands are in the backend's README.
+Run lint, tests and build before opening a pull request.
 
-API feature folders generally keep queries and mutations together in a
-`queries.ts` file. Shared endpoint paths live in `src/constants/api.ts`, while
-the configured backend origin is validated by `src/config/runtime.ts`.
+## Where things live
 
-## Main Routes
+| Path | What is there |
+| --- | --- |
+| `src/config/routes.ts` | Every page address, its permission and its place in the sidebar |
+| `src/pages/` | One folder per tool |
+| `src/components/ui/` | Buttons, inputs, dialogs and other basic parts |
+| `src/components/Utils/` | Page layout, sidebar, lists and the sign-in check |
+| `src/components/events/`, `education/`, `front-door/` | Parts for events, education and the sign-in pages |
+| `src/api/` | Requests to the backend, one folder per topic |
+| `src/constants/api.ts` | Backend addresses used by those requests |
+| `src/config/` | Routes, settings and the shared request client |
+| `src/hooks/`, `src/lib/`, `src/utils/` | Small helpers |
+| `src/types/` | Shared types. The permission names are in `route.ts` |
+| `src/generated/openapi.ts` | Types generated by the backend. Do not edit by hand |
+| `src/index.css`, `tailwind.config.js` | Colors, fonts and global styles |
+| `public/` | Images and icons, served as they are |
+| `Dockerfile`, `nginx.conf` | How the site is built and served in production |
 
-- `/`: public landing page
-- `/login`: Google OAuth sign-in
-- `/complete-registration`: incomplete-profile handoff
-- `/url-shortener`: URL and workspace management
-- `/batches`: membership periods and resources
-- `/events`: event administration and workspaces
-- `/rbac/users`: user administration
-- `/rbac/roles`: role administration
-- `/rbac/permissions`: permission administration
-- `/link/:shortCode`: local short-link resolution
+Tests sit next to the code they cover and end in `.test.ts` or `.test.tsx`.
 
-Protected routes require a valid Better Auth session, a completed registration
-where applicable, and the configured permission or role.
+To add a page, create a folder in `src/pages/` and add it to
+`src/config/routes.ts`. Give it a `group` to show it in the sidebar, and an icon
+in `src/components/Utils/Sidebar.tsx`. A new permission must also be
+added to the backend, in `prisma/seedPermissions.ts`.
 
-## API Layer
+When the backend's API changes, run `npm run contract:generate` in the backend
+folder. Then copy its `src/generated/openapi.ts` over the same file here.
 
-Use the shared Axios client and TanStack Query for server state:
+## Branches and releases
 
-```tsx
-import { useQuery } from "@tanstack/react-query";
-import apiClient from "@/config/api-client";
+1. Work on a branch and open a pull request into `dev`.
+2. Merging into `dev` updates the test site. Check your change there.
+3. Open a pull request from `dev` into `main`. Merging it updates the live site.
 
-export function useExample() {
-  return useQuery({
-    queryKey: ["example"],
-    queryFn: async () => (await apiClient.get("/api/example")).data,
-  });
-}
-```
+Every push to `dev` or `main` starts `.github/workflows/deploy-vps.yml`:
 
-Keep request and response types aligned with the backend OpenAPI contract.
-Invalidate the smallest relevant query key after successful mutations.
+1. Tests and lint run. If one fails, the release stops and the site stays as it
+   was.
+2. A Docker image is built with the addresses for that site and uploaded to
+   GitHub's image registry (GHCR).
+3. The server downloads the image and restarts the site.
 
-## Design System
+Follow it in the repository's **Actions** tab. It can also be started there by
+hand with **Run workflow**. The live site can only be released from `main`.
 
-Reusable primitives live in `src/components/ui`, layout components in
-`src/components/Utils`, and global tokens in `src/index.css` and
-`tailwind.config.js`. Prefer these existing components and tokens before adding
-new variants or dependencies.
+If a change needs both sides, release the backend first. To undo a release,
+revert the change on `main` and push, then bring the revert into `dev` too.
 
-## Testing and Changes
+## Common problems
 
-Before opening a pull request:
-
-```bash
-npm test
-npm run lint
-npm run build
-```
-
-Add focused tests for API contracts, permission behavior, reusable components,
-and bug fixes. Use a focused branch and semantic commit messages, then open a
-pull request into the appropriate integration branch.
-
-## Deployment
-
-The active VPS workflow, `.github/workflows/deploy-vps.yml`, builds
-environment-specific images because production Vite settings are build-time
-values. Production credentials and deployment variables belong in GitHub Actions
-secrets or server-side configuration, never in this repository. Local development
-uses `docker-compose.yml`; the local Nginx build uses `docker-compose.prod.yml`.
-VPS deployment uses the Compose configuration managed on the server.
+| What you see | Why, and what to do |
+| --- | --- |
+| Blank page | A required setting is missing. The browser console says `Missing required environment variable` and its name. Compare `.env` with `.env.example`, then restart |
+| "We could not reach the sign-in service" | The backend is not running, or the site is not open at `http://localhost:3000`. Check `curl http://localhost:8000/api/health` |
+| The site opens on another port | Port 3000 is taken, so Vite picked the next one. Sign-in may fail there. Free port 3000 and start again |
+| No "Development System login" button | The backend has no `ENABLE_DEV_AUTO_LOGIN=true`, or was not restarted |
+| Signed in, but no tools or "no permissions" | The account has no role. See [Signing in locally](#signing-in-locally) |
+| Sent to `/complete-registration` | The account has not finished registration, or its BINUS email is not confirmed |
+| Admin pages show "Page not found" or a short link error | `VITE_LINK_APP_URL` matches the host you are on. Locally, use `http://localhost:3000` with the port |
+| `npm ci` warns about an unsupported engine | Harmless for `@zxing/library`. If it names this project, switch to the Node.js version in `.nvmrc` |
+| The backend does not start because port 5432 is taken | Another PostgreSQL is running. Set `DB_PORT=5433` in the backend's `.env` and start it again |
+| Docker cannot find a new package | Start with `docker compose up --build -d -V` |

@@ -16,6 +16,8 @@ services:
       VITE_OFOG_URL: ${VITE_OFOG_URL:-https://ofog.himtibinus.or.id}
       VITE_REGISTRATION_APP_URL: ${VITE_REGISTRATION_APP_URL:-http://localhost:3001}
       VITE_LOCAL_LINK_BASE_PATH: ${VITE_LOCAL_LINK_BASE_PATH:-/link}
+      # Windows does not tell the container about file changes, so check for them.
+      CHOKIDAR_USEPOLLING: "true"
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     volumes:
